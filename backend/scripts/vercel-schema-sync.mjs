@@ -6,8 +6,9 @@
  * 1. Try `prisma migrate deploy`
  * 2. On P3005 (non-empty DB without migration history), baseline existing migrations
  *    with `prisma migrate resolve --applied` and retry deploy
- * 3. Finish with `prisma db push --accept-data-loss` to apply remaining schema drift
- *    without interactive prompts on Vercel (non-TTY) builds
+ * 3. Finish with `prisma db push` to apply remaining schema drift. A change that
+ *    would delete data stops the build. After backing up the database, allow it for
+ *    one deployment by setting ALLOW_SCHEMA_DATA_LOSS=true.
  */
 import { execSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
@@ -117,5 +118,9 @@ if (migrate.ok) {
   );
 }
 
-run('npx prisma db push --skip-generate --accept-data-loss', { inherit: true });
+const allowDataLoss = process.env.ALLOW_SCHEMA_DATA_LOSS === 'true';
+if (allowDataLoss) {
+  console.warn('[vercel-schema-sync] ALLOW_SCHEMA_DATA_LOSS is on: this build may delete columns or rows.');
+}
+run(`npx prisma db push --skip-generate${allowDataLoss ? ' --accept-data-loss' : ''}`, { inherit: true });
 console.log('[vercel-schema-sync] Schema sync complete.');

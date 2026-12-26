@@ -23,6 +23,8 @@ export class ApiError extends Error {
   }
 }
 
+const REFRESH_KEY = 'pharmex_refresh';
+
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
@@ -30,42 +32,100 @@ let onUnauthorized: (() => void) | null = null;
 export function setTokens(access: string, refresh: string) {
   accessToken = access;
   refreshToken = refresh;
-  localStorage.setItem('pharmex_refresh', refresh);
+  localStorage.setItem(REFRESH_KEY, refresh);
 }
 
 export function getAccessToken() { return accessToken; }
 
 export function loadRefreshToken() {
-  refreshToken = localStorage.getItem('pharmex_refresh');
+  refreshToken = localStorage.getItem(REFRESH_KEY);
   return refreshToken;
 }
 
 export function clearTokens() {
   accessToken = null;
   refreshToken = null;
-  localStorage.removeItem('pharmex_refresh');
+  localStorage.removeItem(REFRESH_KEY);
 }
 
 export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
 }
 
-async function refreshAccessToken(): Promise<boolean> {
-  const token = refreshToken || localStorage.getItem('pharmex_refresh');
-  if (!token) return false;
+/** `rejected`: the server says the session is over. `unavailable`: it could not be asked. */
+export type RefreshOutcome = 'refreshed' | 'rejected' | 'unavailable';
+
+let pendingRefresh: Promise<RefreshOutcome> | null = null;
+
+async function requestRefresh(): Promise<RefreshOutcome> {
+  // Another tab may have rotated the token, so storage is newer than memory.
+  const token = localStorage.getItem(REFRESH_KEY) || refreshToken;
+  if (!token) return 'rejected';
   try {
     const res = await fetch(apiUrl('/auth/refresh'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken: token }),
     });
-    if (!res.ok) return false;
-    const data = await res.json();
-    setTokens(data.accessToken, data.refreshToken);
-    return true;
+    if (res.ok) {
+      const data = await res.json();
+      setTokens(data.accessToken, data.refreshToken);
+      return 'refreshed';
+    }
+    if (res.status !== 401 && res.status !== 403) return 'unavailable';
+    const latest = localStorage.getItem(REFRESH_KEY);
+    return latest && latest !== token ? requestRefresh() : 'rejected';
   } catch {
-    return false;
+    return 'unavailable';
   }
+}
+
+/** Refresh tokens work once, so requests that expire together share one refresh. */
+export function refreshSession(): Promise<RefreshOutcome> {
+  pendingRefresh ??= requestRefresh().finally(() => { pendingRefresh = null; });
+  return pendingRefresh;
+}
+
+/** A 401 from these means wrong credentials, not an expired session. */
+const CREDENTIAL_PATHS = /^\/auth\/(login|demo-login|register|firebase|forgot-password|reset-password|refresh|logout)$/;
+
+function networkError(): ApiError {
+  return new ApiError(
+    0,
+    'Could not reach the server. Check your internet connection or refresh the page.',
+    'NETWORK_ERROR',
+  );
+}
+
+/** Send a request with the current session, renewing it once when it has expired. */
+async function authorizedFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const send = async () => {
+    const headers: Record<string, string> = { ...(options.headers as Record<string, string>) };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    try {
+      return await fetch(apiUrl(path), { ...options, headers });
+    } catch {
+      throw networkError();
+    }
+  };
+
+  let res = await send();
+  if (res.status === 401 && !CREDENTIAL_PATHS.test(path)) {
+    const outcome = await refreshSession();
+    if (outcome === 'unavailable') throw networkError();
+    if (outcome === 'refreshed') res = await send();
+    if (res.status === 401) {
+      clearTokens();
+      onUnauthorized?.();
+      throw new ApiError(401, 'Session expired');
+    }
+  }
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Request failed' }));
+    throw new ApiError(res.status, err.error || 'Request failed', err.code, err.details);
+  }
+  return res;
 }
 
 export async function api<T>(
@@ -76,91 +136,20 @@ export async function api<T>(
     ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string>),
   };
-
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
-  let res: Response;
-  try {
-    res = await fetch(apiUrl(path), { ...options, headers });
-  } catch {
-    throw new ApiError(
-      0,
-      'Could not reach the server. Check your internet connection or refresh the page.',
-      'NETWORK_ERROR',
-    );
-  }
-
-  if (res.status === 401 && refreshToken) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      headers.Authorization = `Bearer ${accessToken}`;
-      try {
-        res = await fetch(apiUrl(path), { ...options, headers });
-      } catch {
-        throw new ApiError(
-          0,
-          'Could not reach the server. Check your internet connection or refresh the page.',
-          'NETWORK_ERROR',
-        );
-      }
-    }
-  }
-
-  if (res.status === 401) {
-    clearTokens();
-    onUnauthorized?.();
-    throw new ApiError(401, 'Session expired');
-  }
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Request failed' }));
-    const message = err.code === 'RATE_LIMIT_EXCEEDED' && err.error
-      ? err.error
-      : err.error || 'Request failed';
-    throw new ApiError(res.status, message, err.code, err.details);
-  }
-
+  const res = await authorizedFetch(path, { ...options, headers });
   if (res.status === 204) return undefined as T;
   return res.json();
 }
 
 async function apiText(path: string): Promise<string> {
-  const headers: Record<string, string> = {};
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
-  const res = await fetch(apiUrl(path), { headers });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Request failed' }));
-    throw new ApiError(res.status, err.error || 'Request failed', err.code, err.details);
-  }
-  return res.text();
+  return (await authorizedFetch(path)).text();
 }
 
 async function apiBlob(path: string): Promise<{ blob: Blob; filename?: string }> {
-  const headers: Record<string, string> = {};
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
-  let res = await fetch(apiUrl(path), { headers });
-  if (res.status === 401 && refreshToken) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      headers.Authorization = `Bearer ${accessToken}`;
-      res = await fetch(apiUrl(path), { headers });
-    }
-  }
-  if (res.status === 401) {
-    clearTokens();
-    onUnauthorized?.();
-    throw new ApiError(401, 'Session expired');
-  }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Request failed' }));
-    throw new ApiError(res.status, err.error || 'Request failed', err.code, err.details);
-  }
+  const res = await authorizedFetch(path);
   const disposition = res.headers.get('Content-Disposition') ?? '';
   const match = disposition.match(/filename="?([^";\n]+)"?/i);
-  const blob = await res.blob();
-  return { blob, filename: match?.[1] };
+  return { blob: await res.blob(), filename: match?.[1] };
 }
 
 function triggerBrowserDownload(blob: Blob, filename: string) {

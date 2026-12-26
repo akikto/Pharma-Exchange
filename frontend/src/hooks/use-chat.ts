@@ -7,6 +7,12 @@ function appendUniqueMessage(prev: Message[], msg: Message): Message[] {
   return prev.some((m) => m.id === msg.id) ? prev : [...prev, msg];
 }
 
+/** Combine loaded and live messages, oldest first, each once. */
+export function mergeMessages(current: Message[], loaded: Message[]): Message[] {
+  const byId = new Map([...current, ...loaded].map((message) => [message.id, message]));
+  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 export function useChatSocket(conversationId: string | undefined, onMessage: (msg: Message) => void) {
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;

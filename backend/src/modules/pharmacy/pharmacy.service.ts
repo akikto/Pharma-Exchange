@@ -2,22 +2,42 @@ import { OrderStatus, VerificationStatus, ListingStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
 import { notificationService } from '../notification';
+import { storageService } from '../upload/storage.service';
+
+async function withFreshDocumentUrls<T extends { fileUrl: string }>(documents: T[]): Promise<T[]> {
+  return Promise.all(documents.map(async (doc) => ({
+    ...doc,
+    fileUrl: await storageService.refreshPrivateUrl(doc.fileUrl),
+  })));
+}
 
 export class PharmacyService {
+  /** Register a pharmacy, or correct and resubmit one that an admin rejected. */
   async register(userId: string, data: {
     name: string; licenseNumber: string; address: string;
     city: string; district: string; postalCode?: string;
     latitude?: number; longitude?: number; description?: string;
   }) {
     const existing = await prisma.pharmacy.findUnique({ where: { userId } });
-    if (existing) throw AppError.conflict('Pharmacy already registered');
+    if (existing && existing.verificationStatus !== VerificationStatus.REJECTED) {
+      throw AppError.conflict('Pharmacy already registered');
+    }
 
     const licenseTaken = await prisma.pharmacy.findUnique({ where: { licenseNumber: data.licenseNumber } });
-    if (licenseTaken) throw AppError.conflict('License number already registered');
+    if (licenseTaken && licenseTaken.id !== existing?.id) throw AppError.conflict('License number already registered');
 
-    return prisma.pharmacy.create({
+    if (existing) {
+      const pharmacy = await prisma.pharmacy.update({
+        where: { id: existing.id },
+        data: { ...data, verificationStatus: VerificationStatus.PENDING, rejectionReason: null },
+      });
+      return { pharmacy, created: false };
+    }
+
+    const pharmacy = await prisma.pharmacy.create({
       data: { userId, ...data, verificationStatus: VerificationStatus.PENDING },
     });
+    return { pharmacy, created: true };
   }
 
   async uploadDocument(userId: string, data: { type: string; fileUrl: string; fileName: string }) {
@@ -45,7 +65,7 @@ export class PharmacyService {
       include: { documents: true },
     });
     if (!pharmacy) throw AppError.notFound('Pharmacy not found');
-    return pharmacy;
+    return { ...pharmacy, documents: await withFreshDocumentUrls(pharmacy.documents) };
   }
 
   async getPublicProfile(id: string) {
@@ -123,7 +143,10 @@ export class PharmacyService {
       }),
       prisma.pharmacy.count({ where }),
     ]);
-    return { data, total };
+    const withDocuments = await Promise.all(
+      data.map(async (row) => ({ ...row, documents: await withFreshDocumentUrls(row.documents) })),
+    );
+    return { data: withDocuments, total };
   }
 
   async listForAdmin(params: {
@@ -235,6 +258,7 @@ export class PharmacyService {
     const { _count, user, ...rest } = pharmacy;
     return {
       ...rest,
+      documents: await withFreshDocumentUrls(rest.documents),
       owner: user
         ? {
             id: user.id,

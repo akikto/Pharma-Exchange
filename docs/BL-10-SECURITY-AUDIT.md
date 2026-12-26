@@ -67,6 +67,7 @@ CI runs `npm run audit:ci` after `npm ci`.
 | Advisory | Package | Severity | Why accepted |
 |---|---|---|---|
 | GHSA-qwww-vcr4-c8h2 | `react-router` / `react-router-dom` 7.18.2 | High (false positive) | **Patched in 7.18.2**; only affects unstable RSC APIs (not used — app uses SPA `BrowserRouter`). npm advisory DB range not yet updated. Exempt in `scripts/audit-ci.mjs`. |
+| GHSA-mrhx-c7xc-m3w5 | `zod` 3.25 | High | Memory use while validating very large collections. Request bodies are capped at 2 MB and arrays from users have maximum lengths. The fix exists only in `zod` 4, a breaking upgrade. Exempt in `scripts/audit-ci.mjs`. |
 | GHSA-w5hq-g745-h8pq | `uuid` via `firebase-admin` → `google-gax` → `@google-cloud/storage` | Moderate | Nested `google-gax` pins `uuid@9` at `backend/node_modules/google-gax/node_modules/uuid`; root `overrides` do not propagate. App does not call `uuid` buffer APIs directly. Awaiting upstream `google-gax` / `firebase-admin` v14. |
 | GHSA-* (nested `js-yaml`) | `@vercel/python-analysis` → `js-yaml@4.1.1` | High | **Dev/build only** — nested under `@vercel/node` toolchain. Top-level override resolves to `4.3.1`; nested copy remains until `@vercel/node` v4. |
 | GHSA-* (nested `minimatch`) | `@vercel/python-analysis` → `minimatch@10.1.1` | High | **Dev/build only** — same as nested `js-yaml`. Top-level override resolves to `10.2.6`; nested copy remains until `@vercel/node` v4. |

@@ -122,8 +122,16 @@ export function canTrackOrder(status: string): boolean {
   return ['PACKED', 'SHIPPED'].includes(status);
 }
 
-export function simulatedEtaHours(status: string): number {
-  if (status === 'PACKED') return 48;
-  if (status === 'SHIPPED') return 12;
-  return 24;
+/** Mirrors the server: a buyer can cancel until packing, a seller until shipping. */
+export function canCancelOrder(status: string, role: 'buyer' | 'seller'): boolean {
+  const open = role === 'seller' ? ['CONFIRMED', 'PACKED'] : ['CREATED', 'CONFIRMED'];
+  return open.includes(status);
+}
+
+/** Longest delivery time the seller stated for the items, or null when none was given. */
+export function sellerDeliveryDays(order: Order): number | null {
+  const days = order.items
+    .map((item) => item.listing?.estimatedDeliveryDays)
+    .filter((value): value is number => typeof value === 'number');
+  return days.length > 0 ? Math.max(...days) : null;
 }

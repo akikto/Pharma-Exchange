@@ -10,6 +10,8 @@ export function getSocket(): Socket {
     socket = io(SOCKET_URL || window.location.origin, {
       path: '/socket.io',
       autoConnect: false,
+      // Serverless hosting has no socket server; pages poll instead, so do not retry forever.
+      reconnectionAttempts: 5,
       auth: () => ({ token: getAccessToken() }),
     });
   }

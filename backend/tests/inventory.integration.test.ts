@@ -72,11 +72,22 @@ describe('Seller Inventory API', () => {
     expect(res.body.availableQty).toBe(0);
   });
 
-  it('POST /:id/activate reactivates listing', async () => {
+  it('POST /:id/activate needs stock; restocking a sold out listing reactivates it', async () => {
+    const empty = await request(app)
+      .post(`/api/v1/listings/${listingId}/activate`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(empty.status).toBe(400);
+
+    const restocked = await request(app)
+      .post(`/api/v1/listings/${listingId}/restock`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ amount: 200 });
+    expect(restocked.body.status).toBe('ACTIVE');
+
+    await request(app).post(`/api/v1/listings/${listingId}/pause`).set('Authorization', `Bearer ${token}`);
     const res = await request(app)
       .post(`/api/v1/listings/${listingId}/activate`)
       .set('Authorization', `Bearer ${token}`);
-
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ACTIVE');
   });

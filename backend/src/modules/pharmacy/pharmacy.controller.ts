@@ -6,8 +6,8 @@ import { parsePagination, paginationMeta } from '../../shared/utils/helpers';
 export class PharmacyController {
   async register(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const pharmacy = await pharmacyService.register(req.user!.userId, req.body);
-      res.status(201).json(pharmacy);
+      const { pharmacy, created } = await pharmacyService.register(req.user!.userId, req.body);
+      res.status(created ? 201 : 200).json(pharmacy);
     } catch (err) { next(err); }
   }
 

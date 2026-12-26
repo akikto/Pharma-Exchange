@@ -84,7 +84,7 @@ export function BulkProcurementDialog({
 
     try {
       const result = await createBulk.mutateAsync(buildBulkPayload(form));
-      toast({ title: t('toast.success'), description: t('bulk.postSuccess') });
+      toast({ title: t('toast.success'), description: t('bulk.postSuccess', { count: result.notifiedSellers }) });
       resetAndClose();
       onSuccess?.(result.id);
     } catch (e) {

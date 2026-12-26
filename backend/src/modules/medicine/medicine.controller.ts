@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { medicineService } from './medicine.service';
+import { getPriceHistory, PRICE_HISTORY_DAYS } from './medicine.price-history';
 import { paginationMeta } from '../../shared/utils/helpers';
 
 export class MedicineController {
@@ -22,6 +23,12 @@ export class MedicineController {
     try {
       const result = await medicineService.getAlternatives(req.params.id as string);
       res.json(result);
+    } catch (err) { next(err); }
+  }
+
+  async getPriceHistory(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      res.json({ data: await getPriceHistory(req.params.id as string), days: PRICE_HISTORY_DAYS });
     } catch (err) { next(err); }
   }
 

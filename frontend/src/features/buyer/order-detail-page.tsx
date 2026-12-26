@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { MessageCircle, MapPin, Receipt, RotateCcw } from 'lucide-react';
 import { TopBar } from '@/components/layout/top-bar';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusChip } from '@/components/ui/status-chip';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { StatusStepper } from '@/components/orders/status-stepper';
@@ -20,11 +21,12 @@ import { usePaymentConfig } from '@/hooks/use-payment-config';
 import { canCancelPaymentAttempt, canRequestRefund, canSelectPaymentMethod, fulfillmentRequiresPayment, isCodOrder, showRazorpayPayButton } from '@/lib/payment-utils';
 import { usePageRole } from '@/hooks/use-page-role';
 import { apiClient } from '@/lib/api';
-import { ORDER_FLOW_STEPS, canTrackOrder } from '@/lib/order-utils';
+import { ORDER_FLOW_STEPS, canCancelOrder, canTrackOrder } from '@/lib/order-utils';
 import { formatPrice } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import type { Order } from '@/types';
 
 const NEXT_STATUS: Record<string, string> = {
   CONFIRMED: 'PACKED',
@@ -50,6 +52,7 @@ export function OrderDetailPage() {
   const statusUpdateInFlight = useRef(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
   const refreshOrder = () => {
     qc.invalidateQueries({ queryKey: ['order', id] });
@@ -71,11 +74,16 @@ export function OrderDetailPage() {
     statusUpdateInFlight.current = true;
     setLoading(true);
     try {
-      const updated = await apiClient.patch<typeof order>(`/orders/${id}/status`, { status });
-      qc.setQueryData(['order', id], updated);
+      const updated = await apiClient.patch<Order>(`/orders/${id}/status`, { status });
+      // The response has no items, buyer or seller, so only the changed fields are merged.
+      qc.setQueryData<Order>(['order', id], (current) => current && {
+        ...current,
+        status: updated.status,
+        paymentStatus: updated.paymentStatus,
+      });
       void qc.invalidateQueries({ queryKey: ['order', id] });
       void qc.invalidateQueries({ queryKey: ['orders'] });
-      toast({ description: t('orders.statusUpdated') });
+      toast({ description: status === 'CANCELLED' ? t('orders.cancelled') : t('orders.statusUpdated') });
     } catch (e) {
       toast({ title: t('toast.error'), description: (e as Error).message, variant: 'destructive' });
     } finally {
@@ -302,13 +310,31 @@ export function OrderDetailPage() {
           </Button>
         )}
 
-        {role === 'buyer' && ['CREATED', 'CONFIRMED'].includes(order.status) && (
-          <Button variant="destructive" className="w-full" loading={loading} onClick={cancelOrder}>
+        {canCancelOrder(order.status, role) && (
+          <Button
+            variant="destructive"
+            className="w-full"
+            loading={loading}
+            onClick={() => setConfirmCancelOpen(true)}
+            data-testid="cancel-order-button"
+          >
             {t('orders.cancelOrder')}
           </Button>
         )}
       </div>
 
+      <ConfirmDialog
+        open={confirmCancelOpen}
+        title={t('orders.cancelConfirmTitle')}
+        description={order.paymentStatus === 'PAID' ? t('orders.cancelConfirmPaid') : t('orders.cancelConfirmBody')}
+        confirmLabel={t('orders.cancelOrder')}
+        cancelLabel={t('orders.keepOrder')}
+        onClose={() => setConfirmCancelOpen(false)}
+        onConfirm={() => {
+          setConfirmCancelOpen(false);
+          void (role === 'seller' ? updateStatus('CANCELLED') : cancelOrder());
+        }}
+      />
       <OrderReceiptDialog
         order={order}
         counterpartyLabel={counterparty}

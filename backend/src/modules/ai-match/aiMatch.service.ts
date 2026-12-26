@@ -1,6 +1,7 @@
-import { BuyRequestStatus, ListingStatus, VerificationStatus } from '@prisma/client';
+import { BuyRequestStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
+import { purchasableListingWhere } from '../listing/listing.availability';
 import { isGeminiConfigured } from '../../config/env';
 import { enrichMatchesWithGemini } from './geminiMatch.service';
 import { type MatchCandidate, rankMatches } from './aiMatch.utils';
@@ -100,10 +101,8 @@ export class AiMatchService {
 
     const listings = await prisma.listing.findMany({
       where: {
-        status: ListingStatus.ACTIVE,
-        availableQty: { gt: 0 },
+        ...purchasableListingWhere(),
         medicineId: { in: [...medicineTargets.keys()] },
-        pharmacy: { verificationStatus: VerificationStatus.APPROVED, isActive: true },
       },
       include: { medicine: { select: { id: true, name: true } }, pharmacy: { select: { name: true } } },
       orderBy: [{ discountPercent: 'desc' }, { finalPrice: 'asc' }],
@@ -133,7 +132,7 @@ export class AiMatchService {
     if (!pharmacy) return this.buildFallbackCandidates();
 
     const inventory = await prisma.listing.findMany({
-      where: { pharmacyId: pharmacy.id, status: ListingStatus.ACTIVE, availableQty: { gt: 0 } },
+      where: { ...purchasableListingWhere(), pharmacyId: pharmacy.id },
       include: { medicine: { select: { id: true, name: true } } },
       take: 20,
     });
@@ -188,10 +187,8 @@ export class AiMatchService {
   private async buildFallbackCandidates(): Promise<MatchCandidate[]> {
     const listings = await prisma.listing.findMany({
       where: {
-        status: ListingStatus.ACTIVE,
-        availableQty: { gt: 0 },
+        ...purchasableListingWhere(),
         discountPercent: { gte: 10 },
-        pharmacy: { verificationStatus: VerificationStatus.APPROVED, isActive: true },
       },
       include: { medicine: { select: { id: true, name: true } }, pharmacy: { select: { name: true } } },
       orderBy: [{ discountPercent: 'desc' }, { pharmacy: { rating: 'desc' } }],

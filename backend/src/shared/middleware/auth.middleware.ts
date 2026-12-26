@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt, { SignOptions } from 'jsonwebtoken';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { UserRole } from '@prisma/client';
 import { env } from '../../config/env';
 import { verifyFirebaseToken } from '../../config/firebase';
@@ -20,6 +20,32 @@ export interface AuthRequest extends Request {
 interface TokenPayload {
   userId: string;
   role: UserRole;
+  /** Fingerprint of the password hash; a password change ends older sessions. */
+  pwd?: string;
+  /** Only refresh tokens carry a token id. */
+  jti?: string;
+}
+
+export function passwordFingerprint(passwordHash: string | null | undefined): string {
+  return createHash('sha256').update(passwordHash ?? '').digest('hex').slice(0, 16);
+}
+
+/** Resolve the user behind an access token, or null when the token is not usable. */
+async function findUserByAccessToken(token: string) {
+  let payload: TokenPayload;
+  try {
+    payload = verifyJwtToken(token);
+  } catch {
+    return null;
+  }
+  if (payload.jti) throw AppError.unauthorized('Invalid token');
+
+  const user = await prisma.user.findUnique({ where: { id: payload.userId } });
+  if (!user || !user.isActive) throw AppError.unauthorized('Account inactive or not found');
+  if (payload.pwd && payload.pwd !== passwordFingerprint(user.passwordHash)) {
+    throw AppError.unauthorized('Session expired');
+  }
+  return user;
 }
 
 export function signAccessToken(payload: TokenPayload): string {
@@ -45,40 +71,33 @@ export async function authenticate(req: AuthRequest, _res: Response, next: NextF
 
     const token = header.slice(7);
 
-    // Try JWT first
-    try {
-      const payload = verifyJwtToken(token);
-      const user = await prisma.user.findUnique({ where: { id: payload.userId } });
-      if (!user || !user.isActive) throw AppError.unauthorized('Account inactive or not found');
-      req.user = { userId: user.id, role: user.role, firebaseUid: user.firebaseUid ?? undefined };
+    const jwtUser = await findUserByAccessToken(token);
+    if (jwtUser) {
+      req.user = { userId: jwtUser.id, role: jwtUser.role, firebaseUid: jwtUser.firebaseUid ?? undefined };
       next();
       return;
-    } catch {
-      // Fall through to Firebase token verification
     }
 
-    const decoded = await verifyFirebaseToken(token);
+    const decoded = await verifyFirebaseToken(token).catch(() => null);
     if (!decoded) throw AppError.unauthorized('Invalid token');
 
-    let user = await prisma.user.findUnique({ where: { firebaseUid: decoded.uid } });
-    if (!user) {
-      user = await prisma.user.findFirst({
-        where: { OR: [{ email: decoded.email }, { phone: decoded.phone_number }] },
-      });
-      if (user) {
-        user = await prisma.user.update({
-          where: { id: user.id },
-          data: { firebaseUid: decoded.uid },
-        });
-      }
-    }
-
+    // Accounts are linked only in POST /auth/firebase, which checks that the email is verified.
+    const user = await prisma.user.findUnique({ where: { firebaseUid: decoded.uid } });
     if (!user || !user.isActive) throw AppError.unauthorized('Account not found');
     req.user = { userId: user.id, role: user.role, firebaseUid: decoded.uid };
     next();
   } catch (err) {
     next(err);
   }
+}
+
+/** Attach the user when a valid token is sent; anonymous requests continue. */
+export async function optionalAuthenticate(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+  if (!req.headers.authorization) {
+    next();
+    return;
+  }
+  await authenticate(req, res, () => next());
 }
 
 export function requireAdmin(req: AuthRequest, _res: Response, next: NextFunction): void {

@@ -6,7 +6,7 @@ import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { authenticate } from '../../shared/middleware/auth.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
 import { orderService } from './order.service';
-import { paginationMeta } from '../../shared/utils/helpers';
+import { paginationMeta, parseEnumQuery, parsePagination } from '../../shared/utils/helpers';
 
 const statusSchema = z.object({ status: z.nativeEnum(OrderStatus), note: z.string().optional() });
 const cancelSchema = z.object({ reason: z.string().optional() });
@@ -15,8 +15,9 @@ const paymentMethodSchema = z.object({ method: z.nativeEnum(OrderPaymentMethod) 
 class OrderController {
   async list(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { role = 'buyer', status, page = '1', limit = '20' } = req.query;
-      const result = await orderService.list(req.user!.userId, String(role), status as OrderStatus, parseInt(String(page)), parseInt(String(limit)));
+      const { role = 'buyer' } = req.query;
+      const { page, limit } = parsePagination(req.query);
+      const result = await orderService.list(req.user!.userId, String(role), parseEnumQuery(OrderStatus, req.query.status), page, limit);
       res.json({ data: result.data, pagination: paginationMeta(result.page, result.limit, result.total) });
     } catch (err) { next(err); }
   }

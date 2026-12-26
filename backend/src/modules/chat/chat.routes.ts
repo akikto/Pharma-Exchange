@@ -6,7 +6,7 @@ import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { authenticate } from '../../shared/middleware/auth.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
 import { chatService } from './chat.service';
-import { paginationMeta } from '../../shared/utils/helpers';
+import { paginationMeta, parsePagination } from '../../shared/utils/helpers';
 
 const createConvSchema = z.object({
   participantId: z.string().uuid(),
@@ -16,8 +16,9 @@ const createConvSchema = z.object({
 });
 
 const sendMsgSchema = z.object({
-  content: z.string().min(1),
-  type: z.nativeEnum(MessageType).default(MessageType.TEXT),
+  content: z.string().trim().min(1).max(4000),
+  // SYSTEM messages are written by the server only.
+  type: z.enum([MessageType.TEXT, MessageType.IMAGE, MessageType.VOICE]).default(MessageType.TEXT),
   mediaUrl: z.string().url().optional(),
 });
 
@@ -55,8 +56,8 @@ class ChatController {
 
   async getMessages(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { page = '1', limit = '50' } = req.query;
-      const result = await chatService.getMessages(req.user!.userId, req.params.id as string, parseInt(String(page)), parseInt(String(limit)));
+      const { page, limit } = parsePagination({ limit: 50, ...req.query });
+      const result = await chatService.getMessages(req.user!.userId, req.params.id as string, page, limit);
       res.json({ data: result.data, pagination: paginationMeta(result.page, result.limit, result.total) });
     } catch (err) { next(err); }
   }

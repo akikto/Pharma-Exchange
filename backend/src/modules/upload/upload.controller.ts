@@ -14,6 +14,11 @@ import { isFirebaseStorageConfigured, env, getFirebaseStorageDiagnostics, listMi
 import { assertValidPersistableMediaUrl, describeMediaUrlForDiagnostics } from './media-url';
 import { logger } from '../../shared/utils/logger';
 
+/** Only catalog images may be replaced here, never documents, banners or chat files. */
+function isMedicineImage(url: string): boolean {
+  return storageService.extractStorageKey(url)?.startsWith('public/medicines/') ?? false;
+}
+
 export class UploadController {
   async uploadDocument(req: AuthRequest, res: Response, next: NextFunction) {
     try {
@@ -49,7 +54,7 @@ export class UploadController {
       );
 
       const replaceUrl = typeof req.body?.replaceUrl === 'string' ? req.body.replaceUrl : undefined;
-      if (replaceUrl) {
+      if (replaceUrl && isMedicineImage(replaceUrl)) {
         await medicineService.cleanupImageIfUnreferenced(replaceUrl);
       }
 

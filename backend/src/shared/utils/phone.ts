@@ -21,3 +21,8 @@ export function isValidProfilePhone(input: string): boolean {
   }
   return /^\+91[6-9]\d{9}$/.test(e164);
 }
+
+/** Canonical phone for account storage; values that cannot be normalized are kept as typed. */
+export function canonicalAccountPhone(input: string): string {
+  return isValidProfilePhone(input) ? normalizePhoneToE164(input)! : input.trim();
+}

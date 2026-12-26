@@ -1,16 +1,17 @@
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { Router } from 'express';
+import { BuyRequestStatus } from '@prisma/client';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { authenticate } from '../../shared/middleware/auth.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
 import { buyRequestService } from './buyRequest.service';
-import { paginationMeta } from '../../shared/utils/helpers';
+import { paginationMeta, parseEnumQuery, parsePagination } from '../../shared/utils/helpers';
 
 const createSchema = z.object({
   sellerId: z.string().uuid(),
-  listingIds: z.array(z.object({ listingId: z.string().uuid(), quantity: z.number().int().positive() })).min(1),
-  note: z.string().optional(),
+  listingIds: z.array(z.object({ listingId: z.string().uuid(), quantity: z.number().int().positive() })).min(1).max(100),
+  note: z.string().max(1000).optional(),
 });
 
 const respondSchema = z.object({
@@ -21,10 +22,10 @@ const respondSchema = z.object({
 class BuyRequestController {
   async list(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { role = 'buyer', status, page = '1', limit = '20' } = req.query;
+      const { role = 'buyer' } = req.query;
+      const { page, limit } = parsePagination(req.query);
       const result = await buyRequestService.list(
-        req.user!.userId, String(role), status as never,
-        parseInt(String(page)), parseInt(String(limit))
+        req.user!.userId, String(role), parseEnumQuery(BuyRequestStatus, req.query.status), page, limit,
       );
       res.json({ data: result.data, pagination: paginationMeta(result.page, result.limit, result.total) });
     } catch (err) { next(err); }

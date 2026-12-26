@@ -13,6 +13,7 @@ vi.mock('../src/modules/upload/storage.service', () => ({
   storageService: {
     uploadOptimizedImage: (...args: unknown[]) => uploadOptimizedImage(...args),
     deleteFile: vi.fn(),
+    extractStorageKey: (url: string) => new URL(url).pathname.slice(1),
   },
 }));
 

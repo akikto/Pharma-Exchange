@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../../shared/middleware/auth.middleware';
+import { authenticate, optionalAuthenticate } from '../../shared/middleware/auth.middleware';
 import { requireVerifiedPharmacy } from '../../shared/middleware/pharmacy.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
 import { listingController } from './listing.controller';
@@ -20,7 +20,7 @@ router.get('/inventory/stats', authenticate, listingController.getInventoryStats
 router.get('/inventory/export', authenticate, listingController.exportInventory.bind(listingController));
 router.get('/inventory', authenticate, validate(inventoryQuerySchema, 'query'), listingController.getSellerListings.bind(listingController));
 
-router.get('/:id', listingController.getById.bind(listingController));
+router.get('/:id', optionalAuthenticate, listingController.getById.bind(listingController));
 router.post('/', authenticate, requireVerifiedPharmacy, validate(createListingSchema), listingController.create.bind(listingController));
 router.patch('/:id', authenticate, requireVerifiedPharmacy, validate(updateListingSchema), listingController.update.bind(listingController));
 router.patch('/:id/price', authenticate, requireVerifiedPharmacy, validate(updatePriceSchema), listingController.updatePrice.bind(listingController));

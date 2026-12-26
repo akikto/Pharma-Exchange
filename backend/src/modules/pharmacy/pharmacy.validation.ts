@@ -15,7 +15,7 @@ export const registerPharmacySchema = z.object({
 
 export const documentSchema = z.object({
   type: z.nativeEnum(DocumentType),
-  fileUrl: z.string().url(),
+  fileUrl: z.string().url().regex(/^https?:\/\//i, 'Must be a web link'),
   fileName: z.string(),
 });
 

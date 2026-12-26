@@ -167,7 +167,7 @@ function WatchlistRow({ item }: { item: WatchlistEntry }) {
             <Input type="number" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} placeholder="0" />
           </div>
           <Button size="sm" variant="secondary" onClick={handleSetAlert}><Bell className="h-3.5 w-3.5" /></Button>
-          <Button size="sm" variant="tertiary" onClick={handleSimulate} title={t('watchlist.simulate')}><Zap className="h-3.5 w-3.5" /></Button>
+          {import.meta.env.DEV && <Button size="sm" variant="tertiary" onClick={handleSimulate} title={t('watchlist.simulate')}><Zap className="h-3.5 w-3.5" /></Button>}
         </div>
       </CardContent>
     </Card>

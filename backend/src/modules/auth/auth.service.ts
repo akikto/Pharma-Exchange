@@ -5,7 +5,7 @@ import prisma from '../../config/database';
 import { env } from '../../config/env';
 import { verifyFirebaseToken } from '../../config/firebase';
 import { AppError } from '../../shared/errors/AppError';
-import { signAccessToken, signRefreshToken } from '../../shared/middleware/auth.middleware';
+import { passwordFingerprint, signAccessToken, signRefreshToken } from '../../shared/middleware/auth.middleware';
 import { resolvePasswordResetBaseUrl } from '../../config/password-reset-url';
 import {
   EmailConfigError,
@@ -13,14 +13,31 @@ import {
   isEmailConfigured,
   sendPasswordResetEmail,
 } from '../../shared/services/email.service';
-import { isValidProfilePhone, normalizePhoneToE164 } from '../../shared/utils/phone';
+import { canonicalAccountPhone, isValidProfilePhone, normalizePhoneToE164 } from '../../shared/utils/phone';
 
 const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
 const GENERIC_RESET_MESSAGE =
   'If an account exists with this email, a password reset link has been sent.';
 
+const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** Devices that can stay signed in at once; the oldest session is dropped beyond this. */
+const MAX_SESSIONS_PER_USER = 10;
+
+function sha256(value: string): string {
+  return crypto.createHash('sha256').update(value).digest('hex');
+}
+
 function hashResetToken(token: string): string {
-  return crypto.createHash('sha256').update(token).digest('hex');
+  return sha256(token);
+}
+
+/**
+ * Values under which a refresh token may be stored. Rows written before tokens
+ * were hashed hold the raw JWT; a raw lookup is allowed only for JWT-shaped
+ * input, so a leaked hash can never be replayed as a token.
+ */
+function storedRefreshTokenValues(token: string): string[] {
+  return token.includes('.') ? [sha256(token), token] : [sha256(token)];
 }
 
 export class AuthService {
@@ -31,20 +48,22 @@ export class AuthService {
     firstName: string;
     lastName: string;
   }) {
-    if (data.email) {
-      const existing = await prisma.user.findUnique({ where: { email: data.email } });
+    const email = data.email?.trim().toLowerCase();
+    const phone = data.phone ? canonicalAccountPhone(data.phone) : undefined;
+    if (email) {
+      const existing = await prisma.user.findUnique({ where: { email } });
       if (existing) throw AppError.conflict('Email already registered');
     }
-    if (data.phone) {
-      const existing = await prisma.user.findUnique({ where: { phone: data.phone } });
+    if (phone) {
+      const existing = await prisma.user.findFirst({ where: { phone: { in: [phone, data.phone!] } } });
       if (existing) throw AppError.conflict('Phone already registered');
     }
 
     const passwordHash = await bcrypt.hash(data.password, 12);
     const user = await prisma.user.create({
       data: {
-        email: data.email?.trim().toLowerCase(),
-        phone: data.phone,
+        email,
+        phone,
         passwordHash,
         firstName: data.firstName,
         lastName: data.lastName,
@@ -123,6 +142,7 @@ export class AuthService {
       prisma.passwordResetToken.deleteMany({
         where: { userId: record.userId, id: { not: record.id }, usedAt: null },
       }),
+      prisma.refreshToken.deleteMany({ where: { userId: record.userId } }),
     ]);
 
     return { message: 'Password updated successfully. Please sign in with your new password.' };
@@ -130,7 +150,9 @@ export class AuthService {
 
   async login(data: { email?: string; phone?: string; password: string }) {
     const user = await prisma.user.findFirst({
-      where: data.email ? { email: data.email } : { phone: data.phone },
+      where: data.email
+        ? { email: data.email.trim().toLowerCase() }
+        : { phone: { in: [data.phone!, canonicalAccountPhone(data.phone!)] } },
     });
 
     if (!user || !user.passwordHash || !(await bcrypt.compare(data.password, user.passwordHash))) {
@@ -154,7 +176,7 @@ export class AuthService {
   }
 
   async firebaseAuth(idToken: string, firstName?: string, lastName?: string) {
-    const decoded = await verifyFirebaseToken(idToken);
+    const decoded = await verifyFirebaseToken(idToken).catch(() => null);
     if (!decoded) throw AppError.unauthorized('Invalid Firebase token');
 
     const provider = decoded.firebase?.sign_in_provider ?? 'firebase';
@@ -164,10 +186,14 @@ export class AuthService {
     let user = await prisma.user.findUnique({ where: { firebaseUid: decoded.uid } });
 
     if (!user) {
+      // Anyone can create a Firebase account for an address they do not own.
+      if (decoded.email && !decoded.email_verified) {
+        throw AppError.unauthorized('Please verify your email address first');
+      }
       user = await prisma.user.findFirst({
         where: {
           OR: [
-            ...(decoded.email ? [{ email: decoded.email }] : []),
+            ...(decoded.email ? [{ email: decoded.email.toLowerCase() }] : []),
             ...(decoded.phone_number ? [{ phone: decoded.phone_number }] : []),
           ],
         },
@@ -183,9 +209,9 @@ export class AuthService {
         user = await prisma.user.create({
           data: {
             firebaseUid: decoded.uid,
-            email: decoded.email ?? null,
+            email: decoded.email?.toLowerCase() ?? null,
             phone: decoded.phone_number ?? null,
-            firstName: firstName ?? nameParts[0] ?? 'User',
+            firstName: (firstName ?? nameParts[0]) || 'User',
             lastName: lastName ?? nameParts.slice(1).join(' ') ?? '',
             authProvider,
           },
@@ -198,7 +224,9 @@ export class AuthService {
   }
 
   async refreshToken(token: string) {
-    const stored = await prisma.refreshToken.findUnique({ where: { token } });
+    const stored = await prisma.refreshToken.findFirst({
+      where: { token: { in: storedRefreshTokenValues(token) } },
+    });
     if (!stored || stored.expiresAt < new Date()) {
       throw AppError.unauthorized('Invalid or expired refresh token');
     }
@@ -206,13 +234,15 @@ export class AuthService {
     const user = await prisma.user.findUnique({ where: { id: stored.userId } });
     if (!user || !user.isActive) throw AppError.unauthorized();
 
-    await prisma.refreshToken.delete({ where: { id: stored.id } });
+    // Single use: when two requests race, only the one that removes the row continues.
+    const consumed = await prisma.refreshToken.deleteMany({ where: { id: stored.id } });
+    if (consumed.count === 0) throw AppError.unauthorized('Invalid or expired refresh token');
     return this.issueTokens(user);
   }
 
   async logout(userId: string, refreshToken?: string) {
     if (refreshToken) {
-      await prisma.refreshToken.deleteMany({ where: { userId, token: refreshToken } });
+      await prisma.refreshToken.deleteMany({ where: { userId, token: { in: storedRefreshTokenValues(refreshToken) } } });
     } else {
       await prisma.refreshToken.deleteMany({ where: { userId } });
     }
@@ -314,19 +344,34 @@ export class AuthService {
     return { message: 'FCM token removed' };
   }
 
+  private async pruneSessions(userId: string) {
+    const surplus = await prisma.refreshToken.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      skip: MAX_SESSIONS_PER_USER,
+      select: { id: true },
+    });
+    await prisma.refreshToken.deleteMany({
+      where: {
+        userId,
+        OR: [{ expiresAt: { lt: new Date() } }, { id: { in: surplus.map((row) => row.id) } }],
+      },
+    });
+  }
+
   private async issueTokens(user: User) {
     const payload = { userId: user.id, role: user.role };
-    const accessToken = signAccessToken(payload);
+    const accessToken = signAccessToken({ ...payload, pwd: passwordFingerprint(user.passwordHash) });
     const refreshToken = signRefreshToken(payload);
 
-    await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
     await prisma.refreshToken.create({
       data: {
         userId: user.id,
-        token: refreshToken,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        token: sha256(refreshToken),
+        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
       },
     });
+    await this.pruneSessions(user.id);
 
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 

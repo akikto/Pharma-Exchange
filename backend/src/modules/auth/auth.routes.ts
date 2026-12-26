@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authController } from './auth.controller';
 import { authenticate } from '../../shared/middleware/auth.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
-import { authRateLimiter } from '../../shared/middleware/rateLimit.middleware';
+import { authIpRateLimiter, authRateLimiter } from '../../shared/middleware/rateLimit.middleware';
 import {
   registerSchema, loginSchema, firebaseAuthSchema,
   forgotPasswordSchema, resetPasswordSchema,
@@ -19,7 +19,7 @@ const router = Router();
  *     tags: [Auth]
  *     summary: Register with email/phone and password
  */
-router.post('/register', authRateLimiter, validate(registerSchema), authController.register.bind(authController));
+router.post('/register', authIpRateLimiter, authRateLimiter, validate(registerSchema), authController.register.bind(authController));
 
 /**
  * @openapi
@@ -28,8 +28,8 @@ router.post('/register', authRateLimiter, validate(registerSchema), authControll
  *     tags: [Auth]
  *     summary: Email or phone login
  */
-router.post('/login', authRateLimiter, validate(loginSchema), authController.login.bind(authController));
-router.post('/demo-login', authRateLimiter, authController.demoLogin.bind(authController));
+router.post('/login', authIpRateLimiter, authRateLimiter, validate(loginSchema), authController.login.bind(authController));
+router.post('/demo-login', authIpRateLimiter, authRateLimiter, authController.demoLogin.bind(authController));
 
 /**
  * @openapi
@@ -38,7 +38,7 @@ router.post('/demo-login', authRateLimiter, authController.demoLogin.bind(authCo
  *     tags: [Auth]
  *     summary: Firebase auth (Google)
  */
-router.post('/firebase', authRateLimiter, validate(firebaseAuthSchema), authController.firebaseAuth.bind(authController));
+router.post('/firebase', authIpRateLimiter, authRateLimiter, validate(firebaseAuthSchema), authController.firebaseAuth.bind(authController));
 
 /**
  * @openapi
@@ -47,7 +47,7 @@ router.post('/firebase', authRateLimiter, validate(firebaseAuthSchema), authCont
  *     tags: [Auth]
  *     summary: Request password reset email
  */
-router.post('/forgot-password', authRateLimiter, validate(forgotPasswordSchema), authController.forgotPassword.bind(authController));
+router.post('/forgot-password', authIpRateLimiter, authRateLimiter, validate(forgotPasswordSchema), authController.forgotPassword.bind(authController));
 
 /**
  * @openapi
@@ -56,7 +56,7 @@ router.post('/forgot-password', authRateLimiter, validate(forgotPasswordSchema),
  *     tags: [Auth]
  *     summary: Reset password with email token (no JWT issued)
  */
-router.post('/reset-password', authRateLimiter, validate(resetPasswordSchema), authController.resetPassword.bind(authController));
+router.post('/reset-password', authIpRateLimiter, authRateLimiter, validate(resetPasswordSchema), authController.resetPassword.bind(authController));
 
 router.post('/refresh', authRateLimiter, validate(refreshTokenSchema), authController.refreshToken.bind(authController));
 router.post('/logout', authenticate, authController.logout.bind(authController));

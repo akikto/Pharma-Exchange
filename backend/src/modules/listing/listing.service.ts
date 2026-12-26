@@ -7,6 +7,7 @@ import { getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware'
 import { priceAlertService } from '../watchlist/priceAlert.service';
 import { ACTIVE_LISTING_CAP_MESSAGE, MAX_ACTIVE_LISTINGS_PER_PHARMACY } from './listing.constants';
 import { sellerActivityTouchFields } from './listing.stale.service';
+import { assertSellableDates, purchasableListingWhere } from './listing.availability';
 
 type SearchQuery = Record<string, unknown>;
 
@@ -57,8 +58,8 @@ export class ListingService {
     const {
       q, composition, company, category, city, district, pharmacyId,
       minPrice, maxPrice, minDiscount, maxExpiryMonths, minExpiryMonths, maxExpiryDays,
-      dosageForm, minRating, verifiedOnly, inStockOnly, minAvailableQty,
-      sortBy = 'createdAt', sortOrder = 'desc', status = ListingStatus.ACTIVE,
+      dosageForm, minRating, verifiedOnly, minAvailableQty,
+      sortBy = 'createdAt', sortOrder = 'desc',
       latitude, longitude, radiusKm = 2,
     } = query;
 
@@ -67,7 +68,7 @@ export class ListingService {
     const radius = Number(radiusKm);
 
     const now = new Date();
-    const expiryFilter: Record<string, Date> = {};
+    const expiryFilter: { gt: Date; gte?: Date; lte?: Date } = { gt: now };
     if (maxExpiryDays) {
       const maxDate = new Date(now);
       maxDate.setDate(maxDate.getDate() + Number(maxExpiryDays));
@@ -113,12 +114,12 @@ export class ListingService {
     };
 
     const where: Record<string, unknown> = {
-      status: status as ListingStatus,
+      ...purchasableListingWhere(now),
+      expiryDate: expiryFilter,
       pharmacy: pharmacyWhere,
     };
 
     if (pharmacyId) where.pharmacyId = String(pharmacyId);
-    if (Object.keys(expiryFilter).length) where.expiryDate = expiryFilter;
     if (minPrice || maxPrice) {
       where.finalPrice = {
         ...(minPrice ? { gte: Number(minPrice) } : {}),
@@ -126,7 +127,6 @@ export class ListingService {
       };
     }
     if (minDiscount) where.discountPercent = { gte: Number(minDiscount) };
-    if (inStockOnly) where.availableQty = { gt: 0 };
     if (minAvailableQty) where.availableQty = { gte: Number(minAvailableQty) };
 
     const medicineWhere: Record<string, unknown> = { isActive: true };
@@ -225,8 +225,7 @@ export class ListingService {
     let listings = await prisma.listing.findMany({
       where: {
         medicineId: String(medicineId),
-        status: ListingStatus.ACTIVE,
-        pharmacy: { verificationStatus: VerificationStatus.APPROVED, isActive: true },
+        ...purchasableListingWhere(),
       },
       include,
       orderBy: { finalPrice: 'asc' },
@@ -276,9 +275,13 @@ export class ListingService {
     };
   }
 
-  async getById(id: string) {
+  async getById(id: string, viewerId?: string) {
+    const owner = viewerId
+      ? await prisma.listing.count({ where: { id, pharmacy: { userId: viewerId } } })
+      : 0;
     const listing = await prisma.listing.findUnique({
       where: { id },
+      omit: { purchasePrice: owner === 0 },
       include: {
         medicine: true,
         pharmacy: {
@@ -290,7 +293,9 @@ export class ListingService {
         },
       },
     });
-    if (!listing) throw AppError.notFound('Listing not found');
+    if (!listing || (owner === 0 && listing.status === ListingStatus.DRAFT)) {
+      throw AppError.notFound('Listing not found');
+    }
     return listing;
   }
 
@@ -299,6 +304,11 @@ export class ListingService {
     const sellerData = stripSellerImageUrlOverride(data);
     const status = (sellerData.status as ListingStatus) ?? ListingStatus.DRAFT;
     const finalPrice = computeFinalPrice(Number(sellerData.sellingPrice), Number(sellerData.discountPercent ?? 0));
+
+    assertSellableDates({
+      mfgDate: new Date(sellerData.mfgDate as string),
+      expiryDate: new Date(sellerData.expiryDate as string),
+    });
 
     const listing = await prisma.$transaction(async (tx) => {
       if (status === ListingStatus.ACTIVE) {
@@ -325,6 +335,7 @@ export class ListingService {
           status,
           ...sellerActivityTouchFields(),
         },
+        omit: { purchasePrice: false },
         include: { medicine: true },
       });
     });
@@ -358,6 +369,12 @@ export class ListingService {
       if (finalPrice !== undefined) updateData.finalPrice = finalPrice;
 
       const nextStatus = (sellerData.status as ListingStatus | undefined) ?? existing.status;
+      if (nextStatus === ListingStatus.ACTIVE) {
+        assertSellableDates({
+          mfgDate: (updateData.mfgDate as Date | undefined) ?? existing.mfgDate,
+          expiryDate: (updateData.expiryDate as Date | undefined) ?? existing.expiryDate,
+        });
+      }
       if (nextStatus === ListingStatus.ACTIVE && existing.status !== ListingStatus.ACTIVE) {
         await assertActiveListingCapInTx(tx, pharmacy.id, id);
       }
@@ -365,6 +382,7 @@ export class ListingService {
       return tx.listing.update({
         where: { id },
         data: { ...updateData, ...sellerActivityTouchFields() } as never,
+        omit: { purchasePrice: false },
         include: { medicine: true },
       });
     });
@@ -384,7 +402,7 @@ export class ListingService {
     const newSelling = sellingPrice ?? Number(existing.sellingPrice);
     const newDiscount = discountPercent ?? existing.discountPercent;
 
-    return prisma.listing.update({
+    const updated = await prisma.listing.update({
       where: { id },
       data: {
         ...(sellingPrice !== undefined && { sellingPrice }),
@@ -393,6 +411,8 @@ export class ListingService {
         ...sellerActivityTouchFields(),
       },
     });
+    await priceAlertService.evaluateListing(updated).catch(() => undefined);
+    return updated;
   }
 
   async updateQuantity(userId: string, id: string, availableQty: number) {
@@ -405,6 +425,7 @@ export class ListingService {
       const reactivatingFromSoldOut =
         existing.status === ListingStatus.SOLD_OUT && availableQty > 0;
       if (reactivatingFromSoldOut) {
+        assertSellableDates(existing);
         await assertActiveListingCapInTx(tx, pharmacy.id, id);
       }
 
@@ -444,6 +465,10 @@ export class ListingService {
       const existing = await tx.listing.findFirst({ where: { id, pharmacyId: pharmacy.id } });
       if (!existing) throw AppError.notFound('Listing not found');
 
+      assertSellableDates(existing);
+      if (existing.availableQty <= 0) {
+        throw AppError.badRequest('Add stock before activating this listing');
+      }
       if (existing.status !== ListingStatus.ACTIVE) {
         await assertActiveListingCapInTx(tx, pharmacy.id, id);
       }
@@ -468,6 +493,7 @@ export class ListingService {
 
       const willActivate = existing.status === ListingStatus.SOLD_OUT;
       if (willActivate) {
+        assertSellableDates(existing);
         await assertActiveListingCapInTx(tx, pharmacy.id, id);
       }
 
@@ -564,6 +590,7 @@ export class ListingService {
     let data = await prisma.listing.findMany({
       where: where as never,
       orderBy: { createdAt: 'desc' },
+      omit: { purchasePrice: false },
       include: { medicine: true },
     });
 

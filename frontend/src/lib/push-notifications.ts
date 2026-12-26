@@ -7,6 +7,8 @@ import {
   setStoredFcmToken,
 } from '@/lib/push-device';
 
+const PUSH_WORKER_SCOPE = '/firebase-cloud-messaging-push-scope';
+
 export function isPushSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator;
 }
@@ -22,8 +24,18 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 }
 
 async function getMessagingServiceWorker(): Promise<ServiceWorkerRegistration> {
-  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
-  await navigator.serviceWorker.ready;
+  // One scope holds one worker. The PWA worker owns '/', so push needs its own scope.
+  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+    scope: PUSH_WORKER_SCOPE,
+  });
+  const worker = registration.installing ?? registration.waiting;
+  if (!registration.active && worker) {
+    await new Promise<void>((resolve) => {
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'activated' || worker.state === 'redundant') resolve();
+      });
+    });
+  }
   return registration;
 }
 

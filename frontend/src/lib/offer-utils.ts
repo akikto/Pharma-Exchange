@@ -15,41 +15,6 @@ export function formatSavingsPercent(price: number, bestPrice: number): number {
   return Math.round(((price - bestPrice) / price) * 100);
 }
 
-/** Deterministic pseudo-random from string seed (0–1). */
-function seededRandom(seed: string, index: number): number {
-  let hash = 0;
-  const str = `${seed}-${index}`;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  return (Math.abs(hash) % 1000) / 1000;
-}
-
-export interface PriceTrendPoint {
-  date: string;
-  price: number;
-}
-
-/** Simulated 30-day price history for demo chart. */
-export function generatePriceTrend(medicineId: string, currentPrice: number): PriceTrendPoint[] {
-  const points: PriceTrendPoint[] = [];
-  const base = currentPrice * 1.12;
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const variance = (seededRandom(medicineId, i) - 0.5) * 0.08;
-    const trend = (29 - i) / 29 * 0.12;
-    const price = Math.max(currentPrice * 0.85, base * (1 - trend + variance));
-    points.push({
-      date: d.toISOString().slice(0, 10),
-      price: Math.round(price * 100) / 100,
-    });
-  }
-  points[points.length - 1]!.price = currentPrice;
-  return points;
-}
-
 export function normalizePhoneToE164(phone: string): string | null {
   const trimmed = phone.trim();
   if (!trimmed) return null;

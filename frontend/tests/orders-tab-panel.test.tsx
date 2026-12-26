@@ -69,7 +69,7 @@ describe('OrdersTabPanel order links', () => {
   beforeEach(() => {
     get.mockReset();
     get.mockImplementation(async (url: string) => {
-      if (url === '/orders?role=buyer') return sampleOrders;
+      if (url === '/orders?role=buyer&limit=100') return sampleOrders;
       throw new Error(`Unexpected GET ${url}`);
     });
   });

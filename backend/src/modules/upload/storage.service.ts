@@ -1,12 +1,15 @@
 import { v4 as uuidv4 } from 'uuid';
 import { getFirebaseStorage } from '../../config/firebase';
 import { env, isFirebaseStorageConfigured, getFirebaseStorageBucket } from '../../config/env';
+import { AppError } from '../../shared/errors/AppError';
 import { logger } from '../../shared/utils/logger';
 import {
   assertMediaUrlReadable,
   buildFirebaseDownloadUrl,
   isDevPlaceholderMediaUrl,
 } from './media-url';
+
+const SIGNED_URL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type UploadResult = {
   url: string;
@@ -48,7 +51,8 @@ export class StorageService {
       ? `https://storage.googleapis.com/${bucket}/`
       : 'https://storage.example.com/';
     if (urlOrKey.startsWith(bucketPrefix)) {
-      return urlOrKey.slice(bucketPrefix.length);
+      // Signed URLs carry their signature in the query string.
+      return decodeURIComponent(urlOrKey.slice(bucketPrefix.length).split('?')[0]);
     }
 
     if (bucket) {
@@ -143,6 +147,9 @@ export class StorageService {
     const fileName = `${folder}/${uuidv4()}-${originalName.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 
     if (!storage) {
+      if (env.NODE_ENV === 'production') {
+        throw AppError.serviceUnavailable('File storage is not configured');
+      }
       const devUrl = `https://storage.example.com/${fileName}`;
       logger.warn(`[DEV] File upload simulated: ${devUrl}`);
       return { url: devUrl, fileName: originalName };
@@ -156,11 +163,28 @@ export class StorageService {
       public: false,
     });
 
-    const [url] = await file.getSignedUrl({
+    return { url: await this.signReadUrl(fileName), fileName: originalName };
+  }
+
+  private async signReadUrl(storageKey: string): Promise<string> {
+    const [url] = await getFirebaseStorage()!.bucket().file(storageKey).getSignedUrl({
       action: 'read',
-      expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
+      expires: Date.now() + SIGNED_URL_TTL_MS,
     });
-    return { url, fileName: originalName };
+    return url;
+  }
+
+  /** Stored links to private files expire after a week, so sign a new one each time a file is shown. */
+  async refreshPrivateUrl(storedUrl: string): Promise<string> {
+    if (!getFirebaseStorage()) return storedUrl;
+    const storageKey = this.extractStorageKey(storedUrl);
+    if (!storageKey || storageKey.startsWith('public/')) return storedUrl;
+    try {
+      return await this.signReadUrl(storageKey);
+    } catch (error) {
+      logger.warn(`Could not sign a read URL for ${storageKey}: ${(error as Error).message}`);
+      return storedUrl;
+    }
   }
 
   async deleteByStorageKey(storageKey: string): Promise<void> {

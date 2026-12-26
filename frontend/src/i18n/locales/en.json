@@ -265,7 +265,7 @@
     "filters": "Filters",
     "city": "City",
     "minDiscount": "Min discount %",
-    "maxPrice": "Max price (BDT)",
+    "maxPrice": "Max price",
     "minRating": "Minimum rating",
     "maxDistance": "Max distance (km)",
     "verifiedOnly": "Verified pharmacies only",
@@ -375,11 +375,13 @@
   "offer": {
     "lowStock": "Low stock",
     "priceTrend": "Price trend",
-    "priceTrendSub": "",
-    "priceTrendDisclaimer": "Simulated data for demonstration.",
     "callSeller": "Call seller",
     "whatsapp": "WhatsApp",
-    "whatsappMessage": "Hi, I'm interested in {{medicine}} on Pharma Exchange."
+    "whatsappMessage": "Hi, I'm interested in {{medicine}} on Pharma Exchange.",
+    "priceTrendSource": "Average price of real orders in the last {{days}} days.",
+    "priceTrendEmpty": "Not enough sales yet to show a price trend.",
+    "priceTrendError": "Could not load the price trend.",
+    "thisOffer": "This offer"
   },
   "compare": {
     "title": "Compare offers",
@@ -527,10 +529,6 @@
     "statusUpdated": "Status updated",
     "cancelled": "Order cancelled",
     "cancelledByBuyer": "Cancelled by buyer",
-    "trackingSimulated": "Simulated delivery map for preview",
-    "inTransit": "In transit",
-    "estimatedDelivery": "Estimated delivery in ~{{hours}} hours",
-    "defaultCity": "Dhaka",
     "stepCurrent": "Current step",
     "filter": {
       "all": "All",
@@ -545,7 +543,16 @@
       "shipped": "Shipped",
       "delivered": "Delivered",
       "cancelled": "Cancelled"
-    }
+    },
+    "shipsFrom": "Ships from {{city}}",
+    "noTrackingYet": "The seller has not posted an update yet.",
+    "deliveryTimeUnknown": "The seller did not state a delivery time.",
+    "sellerDeliveryDays_one": "The seller states {{count}} day for delivery.",
+    "sellerDeliveryDays_other": "The seller states {{count}} days for delivery.",
+    "cancelConfirmTitle": "Cancel this order?",
+    "cancelConfirmBody": "This cannot be undone.",
+    "cancelConfirmPaid": "This cannot be undone. The payment will be refunded.",
+    "keepOrder": "Keep order"
   },
   "payments": {
     "payNow": "Pay now",
@@ -674,7 +681,8 @@
     "editDescription": "Update your name, email, and mobile number.",
     "firstName": "First name",
     "lastName": "Last name",
-    "updateSuccess": "Profile updated"
+    "updateSuccess": "Profile updated",
+    "completeVerification": "Complete verification →"
   },
   "seller": {
     "title": "Seller",
@@ -762,7 +770,7 @@
     "medicine": "Medicine",
     "medicinePlaceholder": "Search medicine catalog…",
     "quantity": "Quantity (boxes)",
-    "targetPrice": "Target price per unit (BDT)",
+    "targetPrice": "Target price per unit",
     "estimatedTotal": "Estimated total",
     "urgency": "Urgency",
     "urgency.LOW": "Low",
@@ -785,7 +793,7 @@
     "note": "Additional notes",
     "notePlaceholder": "Optional instructions for suppliers",
     "submit": "Post bulk request",
-    "postSuccess": "Bulk request posted and listing created",
+    "postSuccess": "Bulk request posted. Sellers notified: {{count}}",
     "sellerRequiredTitle": "Verified pharmacy required",
     "sellerRequiredDesc": "Register and verify your pharmacy to post bulk procurement requests.",
     "fabLabel": "Bulk request"
@@ -1177,5 +1185,47 @@
     "boundaryDesc": "An error occurred. Please refresh the page.",
     "network": "Network error. Check your connection.",
     "rateLimit": "Too many attempts. Please try again later."
+  },
+  "pharmacyRegister": {
+    "title": "Register Pharmacy",
+    "reapplyTitle": "Update Registration",
+    "statusTitle": "Verification",
+    "name": "Pharmacy name",
+    "licenseNumber": "Drug license number",
+    "address": "Address",
+    "city": "City",
+    "district": "District",
+    "postalCode": "Postal code",
+    "description": "Description (optional)",
+    "locationTitle": "Shop location",
+    "locationHint": "Buyers nearby can only find you if you set this. Do it while you are at the shop.",
+    "useLocation": "Use my current location",
+    "locationSet": "Location saved",
+    "locationDenied": "Location is blocked. Allow it in your browser settings and try again.",
+    "submit": "Submit registration",
+    "resubmit": "Submit again",
+    "rejectedTitle": "Your registration was rejected",
+    "rejectedHint": "Correct the details below and submit again.",
+    "documentsTitle": "Verification documents",
+    "documentsHint": "Upload a clear photo or PDF of your drug license so an admin can verify you.",
+    "documentType": "Document type",
+    "upload": "Choose file",
+    "uploading": "Uploading…",
+    "uploaded": "Document uploaded",
+    "fileTooLarge": "The file must be 4 MB or smaller.",
+    "fileType": "Use a JPG, PNG, WebP or PDF file.",
+    "noDocuments": "No documents uploaded yet.",
+    "types": {
+      "PHARMACY_LICENSE": "Drug license",
+      "GST_CERTIFICATE": "GST certificate",
+      "PAN_CARD": "PAN card",
+      "OTHER": "Other"
+    },
+    "status": {
+      "PENDING": "Upload your drug license to start the review.",
+      "UNDER_REVIEW": "An admin is reviewing your documents.",
+      "APPROVED": "Your pharmacy is verified.",
+      "REJECTED": "Your registration was rejected."
+    }
   }
 }

@@ -50,6 +50,9 @@ export function ProfilePage() {
                 )}
               </div>
             )}
+            {hasPharmacy && !isVerified && (
+              <Link to="/pharmacy/register" className="text-xs text-primary mt-1 inline-block" data-testid="profile-complete-verification">{t('profile.completeVerification')}</Link>
+            )}
             {!hasPharmacy && (
               <Link to="/pharmacy/register" className="text-xs text-primary mt-1 inline-block">{t('profile.registerPharmacy')}</Link>
             )}

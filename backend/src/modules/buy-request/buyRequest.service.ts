@@ -1,10 +1,11 @@
-import { BuyRequestStatus, ListingStatus, NotificationType, Order, OrderStatus, Prisma } from '@prisma/client';
+import { BuyRequestStatus, NotificationType, Order, OrderStatus, Prisma } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
 import { generateOrderNumber, generateRequestNumber, parsePagination } from '../../shared/utils/helpers';
-import { getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
+import { assertCanTrade, getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
 import { notificationService } from '../notification';
 import { chatSystemService } from '../chat/chatSystem.service';
+import { purchasableListingWhere } from '../listing/listing.availability';
 import { validateCartQuantity } from '../cart/cart.validation';
 import { logger } from '../../shared/utils/logger';
 import { BUY_REQUEST_SELLER_RESPONSE_MS } from './buyRequest.constants';
@@ -109,13 +110,13 @@ export class BuyRequestService {
     }
 
     const listings = await prisma.listing.findMany({
-      where: { id: { in: items.map((i) => i.listingId) }, pharmacyId: sellerId, status: ListingStatus.ACTIVE },
+      where: { id: { in: items.map((i) => i.listingId) }, pharmacyId: sellerId, ...purchasableListingWhere() },
       include: { medicine: true },
     });
 
     if (listings.length !== items.length) throw AppError.badRequest('One or more listings unavailable');
 
-    let totalAmount = 0;
+    let totalAmount = new Prisma.Decimal(0);
     const lineItems = items.map((item) => {
       const listing = listings.find((l) => l.id === item.listingId)!;
       const issue = validateCartQuantity(listing, item.quantity);
@@ -128,8 +129,8 @@ export class BuyRequestService {
           availableQty: issue.availableQty,
         });
       }
-      const subtotal = Number(listing.finalPrice) * item.quantity;
-      totalAmount += subtotal;
+      const subtotal = listing.finalPrice.mul(item.quantity);
+      totalAmount = totalAmount.add(subtotal);
       return { listingId: item.listingId, quantity: item.quantity, unitPrice: listing.finalPrice, subtotal, listing };
     });
 
@@ -185,10 +186,12 @@ export class BuyRequestService {
     }
 
     if (action === 'reject') {
-      const updated = await prisma.buyRequest.update({
-        where: { id: requestId },
+      const claimed = await prisma.buyRequest.updateMany({
+        where: { id: requestId, status: BuyRequestStatus.PENDING },
         data: { status: BuyRequestStatus.REJECTED, sellerNote, respondedAt: new Date() },
       });
+      if (claimed.count === 0) throw AppError.conflict('Buy request was already responded to');
+      const updated = await prisma.buyRequest.findUniqueOrThrow({ where: { id: requestId } });
       await notificationService.create({
         userId: buyRequest.buyerId,
         type: NotificationType.BUY_REQUEST,
@@ -200,17 +203,24 @@ export class BuyRequestService {
       return { buyRequest: updated };
     }
 
+    assertCanTrade(pharmacy);
+
     for (const item of buyRequest.items) {
+      if (item.listing.expiryDate <= new Date()) {
+        throw AppError.badRequest(`${listingMedicineName(item)} is past its expiry date`);
+      }
       if (item.quantity > item.listing.availableQty) {
         throw AppError.badRequest(`Insufficient stock for ${listingMedicineName(item)}`);
       }
     }
 
     const request = await prisma.$transaction(async (tx) => {
-      const updatedRequest = await tx.buyRequest.update({
-        where: { id: requestId },
+      // Claim the request first so that a double tap cannot reserve stock twice.
+      const claimed = await tx.buyRequest.updateMany({
+        where: { id: requestId, status: BuyRequestStatus.PENDING },
         data: { status: BuyRequestStatus.ACCEPTED, sellerNote, respondedAt: new Date() },
       });
+      if (claimed.count === 0) throw AppError.conflict('Buy request was already responded to');
 
       for (const item of buyRequest.items) {
         const updated = await tx.listing.updateMany({
@@ -222,7 +232,7 @@ export class BuyRequestService {
         }
       }
 
-      return updatedRequest;
+      return tx.buyRequest.findUniqueOrThrow({ where: { id: requestId } });
     });
 
     let order: Order & { items: Prisma.OrderItemGetPayload<object>[] };

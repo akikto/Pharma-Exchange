@@ -10,15 +10,19 @@ export async function requireVerifiedPharmacy(
   next: NextFunction
 ): Promise<void> {
   try {
-    const pharmacy = await prisma.pharmacy.findUnique({ where: { userId: req.user!.userId } });
-    if (!pharmacy) throw AppError.forbidden('Pharmacy registration required');
-    if (pharmacy.verificationStatus !== VerificationStatus.APPROVED) {
-      throw AppError.forbidden('Pharmacy verification required');
-    }
+    assertCanTrade(await getPharmacyForUser(req.user!.userId));
     next();
   } catch (err) {
     next(err);
   }
+}
+
+/** Only approved pharmacies that an admin has not suspended may sell. */
+export function assertCanTrade(pharmacy: { verificationStatus: VerificationStatus; isActive: boolean }): void {
+  if (pharmacy.verificationStatus !== VerificationStatus.APPROVED) {
+    throw AppError.forbidden('Pharmacy verification required');
+  }
+  if (!pharmacy.isActive) throw AppError.forbidden('Pharmacy account is suspended');
 }
 
 export async function getPharmacyForUser(userId: string) {

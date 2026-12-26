@@ -1,3 +1,4 @@
+import { VerificationStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
 import { collectCartIssues, validateCartQuantity } from './cart.validation';
@@ -33,9 +34,16 @@ export class CartService {
   async addItem(userId: string, listingId: string, quantity: number) {
     const listing = await prisma.listing.findUnique({
       where: { id: listingId },
-      include: { medicine: { select: { name: true } } },
+      include: {
+        medicine: { select: { name: true } },
+        pharmacy: { select: { isActive: true, verificationStatus: true } },
+      },
     });
-    if (!listing) throw AppError.notFound('Listing not available');
+    if (
+      !listing
+      || !listing.pharmacy.isActive
+      || listing.pharmacy.verificationStatus !== VerificationStatus.APPROVED
+    ) throw AppError.notFound('Listing not available');
 
     const buyerPharmacy = await prisma.pharmacy.findUnique({ where: { userId } });
     if (buyerPharmacy && listing.pharmacyId === buyerPharmacy.id) {

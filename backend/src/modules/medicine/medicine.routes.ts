@@ -9,6 +9,7 @@ const router = Router();
 
 router.get('/', medicineController.search.bind(medicineController));
 router.get('/:id/alternatives', medicineController.getAlternatives.bind(medicineController));
+router.get('/:id/price-history', medicineController.getPriceHistory.bind(medicineController));
 router.get('/:id', medicineController.getById.bind(medicineController));
 router.post(
   '/catalog',
