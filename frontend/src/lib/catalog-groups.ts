@@ -5,6 +5,10 @@ export function isRenderableListing(listing: Listing | null | undefined): listin
 }
 
 export interface CatalogGroup {
+  key: string;
+  /** Set when the sellers' country is known; offers from different countries are never compared. */
+  country?: string;
+  currency?: string | null;
   medicineId: string;
   medicineName: string;
   company: string;
@@ -20,19 +24,22 @@ export function groupListingsByMedicine(listings: Listing[]): CatalogGroup[] {
 
   for (const listing of listings) {
     if (!isRenderableListing(listing)) continue;
-    const key = listing.medicine.id;
+    const key = `${listing.medicine.id}:${listing.pharmacy.country ?? ''}`;
     const existing = map.get(key) ?? [];
     existing.push(listing);
     map.set(key, existing);
   }
 
-  return Array.from(map.entries()).map(([medicineId, groupListings]) => {
+  return Array.from(map.entries()).map(([key, groupListings]) => {
     const sorted = [...groupListings].sort(
       (a, b) => Number(a.finalPrice) - Number(b.finalPrice),
     );
     const best = sorted[0]!;
     return {
-      medicineId,
+      key,
+      country: best.pharmacy.country ?? undefined,
+      currency: best.pharmacy.currency,
+      medicineId: best.medicine.id,
       medicineName: best.medicine.name,
       company: best.medicine.company,
       packSize: best.medicine.packSize,

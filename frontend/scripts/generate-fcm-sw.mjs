@@ -92,8 +92,9 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of clientList) {
         if ('focus' in client) {
           return client.focus().then((focused) => {
-            if ('navigate' in focused) return focused.navigate(url);
-            return focused;
+            // Pages controlled by the PWA worker cannot be navigated from here.
+            if (!('navigate' in focused)) return clients.openWindow(url);
+            return focused.navigate(url).catch(() => clients.openWindow(url));
           });
         }
       }

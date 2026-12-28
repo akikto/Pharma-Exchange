@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { useCreateBulkRequest } from '@/hooks/use-api';
 import { useToast } from '@/hooks/use-toast';
 import { apiClient } from '@/lib/api';
+import { useAuthStore } from '@/stores/auth-store';
 import { formatPrice } from '@/lib/utils';
 import {
   type BulkRequestForm,
@@ -61,6 +62,7 @@ export function BulkProcurementDialog({
   const { toast } = useToast();
   const createBulk = useCreateBulkRequest();
   const [form, setForm] = useState<BulkRequestForm>({ ...EMPTY_FORM, deliveryAddress: defaultAddress, phone: defaultPhone });
+  const currency = useAuthStore((s) => s.user?.pharmacy?.currency);
   const [medicineQuery, setMedicineQuery] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -84,7 +86,7 @@ export function BulkProcurementDialog({
 
     try {
       const result = await createBulk.mutateAsync(buildBulkPayload(form));
-      toast({ title: t('toast.success'), description: t('bulk.postSuccess') });
+      toast({ title: t('toast.success'), description: t('bulk.postSuccess', { count: result.notifiedSellers }) });
       resetAndClose();
       onSuccess?.(result.id);
     } catch (e) {
@@ -161,7 +163,7 @@ export function BulkProcurementDialog({
 
           {totalEstimate > 0 && (
             <p className="text-sm text-text-secondary">
-              {t('bulk.estimatedTotal')}: <span className="font-semibold text-foreground">{formatPrice(totalEstimate)}</span>
+              {t('bulk.estimatedTotal')}: <span className="font-semibold text-foreground">{formatPrice(totalEstimate, currency)}</span>
             </p>
           )}
 

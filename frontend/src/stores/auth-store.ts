@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, AppMode } from '@/types';
 import { disconnectSocket, connectSocket } from '@/lib/socket';
-import { apiClient, setTokens, clearTokens, loadRefreshToken } from '@/lib/api';
+import { apiClient, setTokens, clearTokens, getAccessToken, loadRefreshToken, refreshSession } from '@/lib/api';
 import { unregisterFcmTokenFromBackend } from '@/lib/push-notifications';
 import { isApprovedSeller, isAdminUser } from '@/lib/auth-utils';
+import { clearPersonalData } from '@/lib/personal-data';
 
 interface AuthState {
   user: User | null;
@@ -20,6 +21,7 @@ interface AuthState {
   forgotPassword: (email: string) => Promise<{ message: string }>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: (password?: string) => Promise<void>;
   fetchProfile: () => Promise<void>;
   setMode: (mode: AppMode, options?: { userSet?: boolean }) => void;
   applyPostLoginMode: () => void;
@@ -83,11 +85,24 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: async () => {
-        await unregisterFcmTokenFromBackend();
-        try { await apiClient.post('/auth/logout'); } catch { /* ignore */ }
+        // After an expired session there is no token left, and nothing to tell the server.
+        if (getAccessToken()) {
+          await unregisterFcmTokenFromBackend();
+          try {
+            await apiClient.post('/auth/logout', { refreshToken: loadRefreshToken() ?? undefined });
+          } catch { /* the local sign-out below still applies */ }
+        }
         disconnectSocket();
         clearTokens();
         set({ user: null, isAuthenticated: false });
+        await clearPersonalData();
+      },
+
+      deleteAccount: async (password) => {
+        await apiClient.delete('/auth/me', { confirm: 'DELETE', password });
+        // The server has already ended every session, so only the local sign-out is left.
+        clearTokens();
+        await get().logout();
       },
 
       fetchProfile: async () => {
@@ -107,30 +122,27 @@ export const useAuthStore = create<AuthState>()(
           set({ mode: 'buyer' });
           return;
         }
-        if (isApprovedSeller(user) && !modeUserSet) {
-          set({ mode: 'seller' });
-        } else if (!isApprovedSeller(user) && !modeUserSet) {
-          set({ mode: 'buyer' });
-        }
+        if (modeUserSet) return;
+        // Every verified pharmacy can sell, but one that lists nothing is here to buy.
+        const sells = isApprovedSeller(user) && user?.pharmacy?._count?.listings !== 0;
+        set({ mode: sells ? 'seller' : 'buyer' });
       },
 
       setOnboardingSeen: () => set({ hasSeenOnboarding: true }),
 
       initialize: async () => {
         set({ isLoading: true });
-        const token = loadRefreshToken();
-        if (token) {
-          try {
-            const data = await apiClient.post<{ accessToken: string; refreshToken: string }>('/auth/refresh', { refreshToken: token });
-            setTokens(data.accessToken, data.refreshToken);
-            connectSocket();
-            await get().fetchProfile();
-          } catch {
-            clearTokens();
-            set({ user: null, isAuthenticated: false });
-          }
+        const outcome = loadRefreshToken() ? await refreshSession() : 'rejected';
+        if (outcome === 'refreshed') {
+          connectSocket();
+          await get().fetchProfile().catch(() => undefined);
+        } else if (outcome === 'rejected') {
+          clearTokens();
+          set({ user: null, isAuthenticated: false });
         }
-        set({ isLoading: false });
+        // When the server cannot be reached, the last known user stays signed in;
+        // the first successful request renews the session.
+        set({ isAuthenticated: get().user !== null, isLoading: false });
       },
     }),
     {
@@ -139,6 +151,7 @@ export const useAuthStore = create<AuthState>()(
         hasSeenOnboarding: state.hasSeenOnboarding,
         mode: state.mode,
         modeUserSet: state.modeUserSet,
+        user: state.user,
       }),
     }
   )

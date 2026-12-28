@@ -65,12 +65,12 @@ export function OrderReceiptDialog({ order, counterpartyLabel, payments, open, o
             {order.items.map((item) => (
               <div key={item.id} className="flex justify-between gap-2">
                 <span>{item.medicineName} × {item.quantity}</span>
-                <span className="tabular-nums">{formatPrice(item.subtotal)}</span>
+                <span className="tabular-nums">{formatPrice(item.subtotal, order.currency)}</span>
               </div>
             ))}
           </div>
           <p className="font-sans font-bold border-t border-border-subtle pt-2">
-            {t('orders.total')}: {formatPrice(order.totalAmount)}
+            {t('orders.total')}: {formatPrice(order.totalAmount, order.currency)}
           </p>
         </div>
 

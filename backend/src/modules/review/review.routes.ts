@@ -5,7 +5,7 @@ import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { authenticate } from '../../shared/middleware/auth.middleware';
 import { validate } from '../../shared/middleware/validate.middleware';
 import { reviewService } from './review.service';
-import { paginationMeta } from '../../shared/utils/helpers';
+import { paginationMeta, parsePagination } from '../../shared/utils/helpers';
 
 const createSchema = z.object({
   orderId: z.string().uuid(),
@@ -23,8 +23,8 @@ class ReviewController {
 
   async getPharmacyReviews(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { page = '1', limit = '20' } = req.query;
-      const result = await reviewService.getPharmacyReviews(req.params.pharmacyId as string, parseInt(String(page)), parseInt(String(limit)));
+      const { page, limit } = parsePagination(req.query);
+      const result = await reviewService.getPharmacyReviews(req.params.pharmacyId as string, page, limit);
       res.json({ data: result.data, pagination: paginationMeta(result.page, result.limit, result.total) });
     } catch (err) { next(err); }
   }

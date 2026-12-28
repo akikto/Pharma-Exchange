@@ -32,6 +32,8 @@ describe('payment-utils', () => {
     expect(canRequestRefund('PAID', 'CONFIRMED', 'buyer')).toBe(true);
     expect(canRequestRefund('PAID', 'CONFIRMED', 'seller')).toBe(true);
     expect(canRequestRefund('PAID', 'CONFIRMED', 'admin')).toBe(true);
+    expect(canRequestRefund('PAID', 'DELIVERED', 'buyer')).toBe(false);
+    expect(canRequestRefund('PAID', 'DELIVERED', 'seller')).toBe(true);
     expect(canRequestRefund('PENDING', 'CONFIRMED', 'buyer')).toBe(false);
     expect(canRequestRefund('PAID', 'CANCELLED', 'buyer')).toBe(false);
   });

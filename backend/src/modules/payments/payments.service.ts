@@ -1,4 +1,5 @@
-import { Prisma, PaymentAttemptStatus, PaymentStatus, RefundStatus, OrderStatus, OrderPaymentMethod, NotificationType } from '@prisma/client';
+import crypto from 'crypto';
+import { Payment, Prisma, PaymentAttemptStatus, PaymentStatus, RefundStatus, OrderStatus, OrderPaymentMethod, NotificationType } from '@prisma/client';
 import prisma from '../../config/database';
 import { env } from '../../config/env';
 import { AppError } from '../../shared/errors/AppError';
@@ -63,6 +64,24 @@ function shortReceipt(orderNumber: string): string {
   return `${orderNumber.slice(0, 30)}-${suffix}`.slice(0, 40);
 }
 
+/** Buyers may take their money back only while nothing has been packed. */
+const BUYER_REFUNDABLE_STATUSES: OrderStatus[] = [
+  OrderStatus.CREATED,
+  OrderStatus.CONFIRMED,
+  OrderStatus.CANCELLED,
+];
+
+/** Captured or already refunded: a late or repeated capture event must not change it. */
+function isSettled(status: PaymentAttemptStatus): boolean {
+  return status === PaymentAttemptStatus.CAPTURED || status === PaymentAttemptStatus.REFUNDED;
+}
+
+function refundStatusFromProvider(status: unknown): RefundStatus {
+  if (status === 'processed') return RefundStatus.PROCESSED;
+  if (status === 'failed') return RefundStatus.FAILED;
+  return RefundStatus.PENDING;
+}
+
 export class PaymentsService {
   /** Buyer starts checkout for an existing PENDING order. */
   async createCheckoutOrder(userId: string, orderId: string) {
@@ -70,11 +89,14 @@ export class PaymentsService {
       where: { id: orderId },
       select: {
         id: true, orderNumber: true, buyerId: true, totalAmount: true,
-        status: true, paymentStatus: true, paymentMethod: true,
+        status: true, paymentStatus: true, paymentMethod: true, currency: true,
       },
     });
     if (!order) throw AppError.notFound('Order not found');
     if (order.buyerId !== userId) throw AppError.forbidden('Only the buyer can pay for this order');
+    if (order.currency && order.currency !== env.RAZORPAY_CURRENCY) {
+      throw AppError.badRequest('Online payment is not available for this order');
+    }
     if (order.paymentMethod === OrderPaymentMethod.COD) {
       throw AppError.badRequest('This order uses cash on delivery');
     }
@@ -155,7 +177,7 @@ export class PaymentsService {
     if (!payment) throw AppError.notFound('Payment not found for this Razorpay order');
     if (payment.userId !== userId) throw AppError.forbidden('Not your payment');
 
-    if (payment.status === PaymentAttemptStatus.CAPTURED) {
+    if (isSettled(payment.status)) {
       // Idempotent replay.
       return this.summarize(payment.id);
     }
@@ -171,11 +193,11 @@ export class PaymentsService {
       throw mapProviderError(err);
     }
     if (!valid) {
-      await prisma.payment.update({
-        where: { id: payment.id },
+      // An unsigned payment id is untrusted, so it is not stored against the payment.
+      await prisma.payment.updateMany({
+        where: { id: payment.id, status: PaymentAttemptStatus.CREATED },
         data: {
           status: PaymentAttemptStatus.FAILED,
-          providerPaymentId: input.razorpay_payment_id,
           failedAt: new Date(),
           errorCode: 'SIGNATURE_MISMATCH',
           errorDescription: 'HMAC signature did not match',
@@ -217,10 +239,9 @@ export class PaymentsService {
   }
 
   /**
-   * Issue a full or partial refund. Callable by the buyer (self) or by
-   * the seller/admin. The Order's payment status is updated once Razorpay
-   * confirms via webhook (`refund.processed`), but a synchronous update also
-   * happens here for the common "refund created immediately" case.
+   * Issue a full or partial refund. The seller or an admin may refund at any
+   * time. The buyer may only do so before the order is packed; once goods are
+   * on their way, returning the money is the seller's decision.
    */
   async refund(actorUserId: string, actorRole: string, orderId: string, input: { amount?: number; reason?: string }) {
     const order = await prisma.order.findUnique({
@@ -233,6 +254,9 @@ export class PaymentsService {
     const isSeller = order.seller.userId === actorUserId;
     const isAdmin = actorRole === 'ADMIN';
     if (!isBuyer && !isSeller && !isAdmin) throw AppError.forbidden('Not allowed to refund this order');
+    if (!isSeller && !isAdmin && !BUYER_REFUNDABLE_STATUSES.includes(order.status)) {
+      throw AppError.forbidden('This order is already being fulfilled. Please ask the seller for a refund.');
+    }
 
     if (order.paymentStatus !== PaymentStatus.PAID) {
       throw AppError.badRequest('Only paid orders can be refunded');
@@ -242,15 +266,29 @@ export class PaymentsService {
       where: { orderId, status: PaymentAttemptStatus.CAPTURED },
       orderBy: { createdAt: 'desc' },
     });
-    if (!payment || !payment.providerPaymentId) {
-      throw AppError.badRequest('No captured payment to refund');
-    }
+    if (!payment) throw AppError.badRequest('No captured payment to refund');
 
-    const amountMinor = input.amount !== undefined ? Math.round(input.amount * 100) : toMinorUnit(payment.amount);
+    return this.refundPayment(payment, {
+      amount: input.amount,
+      reason: input.reason,
+      initiator: isBuyer ? 'buyer' : isSeller ? 'seller' : 'admin',
+    });
+  }
+
+  private async refundPayment(
+    payment: Payment,
+    input: { amount?: number; reason?: string; initiator: string },
+  ) {
+    if (!payment.providerPaymentId) throw AppError.badRequest('No captured payment to refund');
+
+    const earlier = await prisma.refund.aggregate({
+      where: { paymentId: payment.id, status: { not: RefundStatus.FAILED } },
+      _sum: { amount: true },
+    });
+    const refundableMinor = toMinorUnit(payment.amount) - toMinorUnit(earlier._sum.amount ?? 0);
+    const amountMinor = input.amount !== undefined ? toMinorUnit(input.amount) : refundableMinor;
     if (amountMinor <= 0) throw AppError.badRequest('Refund amount must be positive');
-    if (amountMinor > toMinorUnit(payment.amount)) {
-      throw AppError.badRequest('Refund amount exceeds captured amount');
-    }
+    if (amountMinor > refundableMinor) throw AppError.badRequest('Refund amount exceeds captured amount');
 
     let refundResult;
     try {
@@ -258,44 +296,48 @@ export class PaymentsService {
         paymentId: payment.providerPaymentId,
         amount: amountMinor,
         notes: {
-          orderId: order.id,
+          orderId: payment.orderId,
           reason: input.reason ?? 'buyer_or_seller_initiated',
-          initiator: isBuyer ? 'buyer' : isSeller ? 'seller' : 'admin',
+          initiator: input.initiator,
         },
       });
     } catch (err) {
       throw mapProviderError(err);
     }
 
-    const refund = await prisma.refund.create({
-      data: {
+    const status = refundStatusFromProvider(refundResult.status);
+    // The provider webhook can record the same refund before this call returns.
+    const refund = await prisma.refund.upsert({
+      where: { providerRefundId: refundResult.id },
+      create: {
         paymentId: payment.id,
         providerRefundId: refundResult.id,
         amount: toMajorUnit(refundResult.amount),
-        status: refundResult.status === 'processed' ? RefundStatus.PROCESSED
-              : refundResult.status === 'failed'    ? RefundStatus.FAILED
-              : RefundStatus.PENDING,
+        status,
         reason: input.reason,
-        processedAt: refundResult.status === 'processed' ? new Date() : null,
+        processedAt: status === RefundStatus.PROCESSED ? new Date() : null,
       },
+      update: { reason: input.reason },
     });
 
-    // Full refund → immediately mark order REFUNDED. Partial refunds keep the
-    // order as PAID until Razorpay confirms — the webhook will finalise.
-    if (amountMinor === toMinorUnit(payment.amount)) {
-      await prisma.$transaction([
-        prisma.payment.update({
-          where: { id: payment.id },
-          data: { status: PaymentAttemptStatus.REFUNDED },
-        }),
-        prisma.order.update({
-          where: { id: order.id },
-          data: { paymentStatus: PaymentStatus.REFUNDED },
-        }),
-      ]);
+    // Fully refunded → mark it now. Partial refunds keep the order PAID; the
+    // webhook finalises once the processed refunds add up to the full amount.
+    if (status !== RefundStatus.FAILED && amountMinor === refundableMinor) {
+      await this.markRefunded(payment.id, payment.orderId);
     }
 
     return { refundId: refund.id, providerRefundId: refund.providerRefundId, status: refund.status };
+  }
+
+  /** The order stays PAID while another captured payment still covers it. */
+  private async markRefunded(paymentId: string, orderId: string) {
+    await prisma.$transaction(async (tx) => {
+      await tx.payment.update({ where: { id: paymentId }, data: { status: PaymentAttemptStatus.REFUNDED } });
+      const stillPaid = await tx.payment.count({ where: { orderId, status: PaymentAttemptStatus.CAPTURED } });
+      if (stillPaid === 0) {
+        await tx.order.update({ where: { id: orderId }, data: { paymentStatus: PaymentStatus.REFUNDED } });
+      }
+    });
   }
 
   // ─── Webhook handling ────────────────────────────────────────────────────
@@ -321,7 +363,8 @@ export class PaymentsService {
       throw AppError.badRequest('Invalid webhook payload');
     }
 
-    const dedupeKey = eventId || `${event.event}:${event.id ?? ''}:${Date.now()}`;
+    // Identical bodies are the same event when the provider sends no event id.
+    const dedupeKey = eventId || `sha256:${crypto.createHash('sha256').update(rawBody).digest('hex')}`;
     // Idempotent write: unique(eventId) enforces dedupe.
     try {
       await prisma.paymentWebhookEvent.create({
@@ -335,17 +378,20 @@ export class PaymentsService {
       });
     } catch (err) {
       if ((err as { code?: string }).code === 'P2002') {
-        // Duplicate delivery — quietly succeed. Razorpay retries on 5xx / no ack.
-        return { received: true, duplicate: true };
+        // Razorpay retries on 5xx / no ack. Only an event that was fully
+        // processed is a duplicate; a failed one must run again.
+        const earlier = await prisma.paymentWebhookEvent.findUnique({ where: { eventId: dedupeKey } });
+        if (earlier?.processedAt) return { received: true, duplicate: true };
+      } else {
+        throw err;
       }
-      throw err;
     }
 
     try {
       await this.dispatch(event.event, event.payload);
       await prisma.paymentWebhookEvent.update({
         where: { eventId: dedupeKey },
-        data: { processedAt: new Date() },
+        data: { processedAt: new Date(), errorMessage: null },
       });
     } catch (err) {
       await prisma.paymentWebhookEvent.update({
@@ -393,50 +439,62 @@ export class PaymentsService {
       logger.warn(`Webhook capture for unknown order ${providerOrderId}`);
       return;
     }
-    if (payment.status === PaymentAttemptStatus.CAPTURED) return;
+    if (isSettled(payment.status)) return;
     await this.markCaptured(payment.id, providerPaymentId, entity.method ? String(entity.method) : undefined);
   }
 
   private async markCaptured(paymentId: string, providerPaymentId: string, method?: string) {
-    await prisma.$transaction(async (tx) => {
-      const payment = await tx.payment.update({
-        where: { id: paymentId },
-        data: {
-          status: PaymentAttemptStatus.CAPTURED,
-          providerPaymentId,
-          method,
-          capturedAt: new Date(),
+    const outcome = await prisma.$transaction(async (tx) => {
+      // The checkout callback and the webhook race; only the first one continues.
+      const claimed = await tx.payment.updateMany({
+        where: {
+          id: paymentId,
+          status: { notIn: [PaymentAttemptStatus.CAPTURED, PaymentAttemptStatus.REFUNDED] },
         },
+        data: { status: PaymentAttemptStatus.CAPTURED, providerPaymentId, method, capturedAt: new Date() },
       });
+      if (claimed.count === 0) return null;
 
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { order: true } });
+      const { order } = payment;
+      const confirm = order.status === OrderStatus.CREATED;
       await tx.order.update({
-        where: { id: payment.orderId },
+        where: { id: order.id },
         data: {
           paymentStatus: PaymentStatus.PAID,
-          // Advance CREATED → CONFIRMED; do not touch orders already
-          // shipped/delivered/cancelled.
-          ...(await needsConfirm(tx, payment.orderId) ? { status: OrderStatus.CONFIRMED } : {}),
+          ...(confirm ? { status: OrderStatus.CONFIRMED } : {}),
         },
       });
-
       await tx.orderStatusHistory.create({
-        data: { orderId: payment.orderId, status: OrderStatus.CONFIRMED, note: 'Payment captured' },
-      }).catch(() => undefined);
-    });
-
-    const paymentRow = await prisma.payment.findUnique({
-      where: { id: paymentId },
-      include: { order: { select: { orderNumber: true, buyerId: true } } },
-    });
-    if (paymentRow) {
-      await notificationService.create({
-        userId: paymentRow.order.buyerId,
-        type: NotificationType.ORDER_UPDATE,
-        title: 'Payment successful',
-        body: `Payment for order ${paymentRow.order.orderNumber} was received.`,
-        data: { orderId: paymentRow.orderId, paymentId: paymentRow.id },
+        data: { orderId: order.id, status: confirm ? OrderStatus.CONFIRMED : order.status, note: 'Payment captured' },
       });
+      return { payment, order };
+    });
+    if (!outcome) return;
+
+    const { payment, order } = outcome;
+    const unwantedBecause =
+      order.status === OrderStatus.CANCELLED ? 'order_cancelled_before_payment'
+      : order.paymentStatus === PaymentStatus.PAID ? 'duplicate_payment'
+      : null;
+    if (unwantedBecause) {
+      // The buyer's money arrived for nothing: send it back. A failure leaves the
+      // order PAID, so the seller or an admin can still refund it by hand.
+      try {
+        await this.refundPayment(payment, { reason: unwantedBecause, initiator: 'system' });
+      } catch (err) {
+        logger.error('Automatic refund failed', { paymentId, orderId: order.id, error: (err as Error).message });
+      }
+      return;
     }
+
+    await notificationService.create({
+      userId: order.buyerId,
+      type: NotificationType.ORDER_UPDATE,
+      title: 'Payment successful',
+      body: `Payment for order ${order.orderNumber} was received.`,
+      data: { orderId: order.id, paymentId },
+    });
   }
 
   private async markFailedByProvider(providerOrderId: string, entity: Record<string, unknown>) {
@@ -445,7 +503,7 @@ export class PaymentsService {
       include: { order: { select: { orderNumber: true, buyerId: true } } },
     });
     if (!payment) return;
-    if (payment.status === PaymentAttemptStatus.CAPTURED) return;
+    if (isSettled(payment.status)) return;
     await prisma.payment.update({
       where: { id: payment.id },
       data: {
@@ -468,10 +526,7 @@ export class PaymentsService {
 
   private async syncRefundFromProvider(entity: Record<string, unknown>) {
     const providerRefundId = String(entity.id);
-    const status: RefundStatus =
-      entity.status === 'processed' ? RefundStatus.PROCESSED
-      : entity.status === 'failed'  ? RefundStatus.FAILED
-      : RefundStatus.PENDING;
+    const status = refundStatusFromProvider(entity.status);
 
     // Refund may have been recorded synchronously via /refund or arrive
     // fresh from the webhook.
@@ -520,16 +575,7 @@ export class PaymentsService {
       const refunded = Number(totalRefunded._sum.amount ?? 0);
       const captured = Number(payment.amount);
       if (refunded + 0.001 >= captured) {
-        await prisma.$transaction([
-          prisma.payment.update({
-            where: { id: payment.id },
-            data: { status: PaymentAttemptStatus.REFUNDED },
-          }),
-          prisma.order.update({
-            where: { id: payment.orderId },
-            data: { paymentStatus: PaymentStatus.REFUNDED },
-          }),
-        ]);
+        await this.markRefunded(payment.id, payment.orderId);
       }
 
       await notificationService.create({
@@ -600,16 +646,11 @@ export class PaymentsService {
     const isAdmin = actorRole === 'ADMIN';
     if (!isBuyer && !isSeller && !isAdmin) throw AppError.forbidden('Access denied');
     return prisma.payment.findMany({
-      where: { orderId },
+      where: { orderId: order.id },
       orderBy: { createdAt: 'desc' },
       include: { refunds: { orderBy: { createdAt: 'desc' } } },
     });
   }
-}
-
-async function needsConfirm(tx: Prisma.TransactionClient, orderId: string): Promise<boolean> {
-  const order = await tx.order.findUnique({ where: { id: orderId }, select: { status: true } });
-  return order?.status === OrderStatus.CREATED;
 }
 
 export const paymentsService = new PaymentsService();

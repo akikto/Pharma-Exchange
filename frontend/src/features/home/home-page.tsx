@@ -49,15 +49,14 @@ export function HomePage() {
   const activeShopId = useDemoShopStore((s) => s.activeShopId);
   const { data: demoShops } = useDemoShops();
 
-  const listingParams = useMemo(() => {
-    if (activeFilter === 'filterNearby' && !coords) {
-      requestLocation();
-    }
-    return {
-      ...homeFilterToParams(activeFilter, coords),
-      ...(activeShopId ? { pharmacyId: activeShopId } : {}),
-    };
-  }, [activeFilter, coords, requestLocation, activeShopId]);
+  const listingParams = useMemo(() => ({
+    ...homeFilterToParams(activeFilter, coords),
+    ...(activeShopId ? { pharmacyId: activeShopId } : {}),
+  }), [activeFilter, coords, activeShopId]);
+
+  useEffect(() => {
+    if (activeFilter === 'filterNearby' && !coords) requestLocation();
+  }, [activeFilter, coords, requestLocation]);
 
   const validatedShopId = useMemo(() => {
     const demoShopIds = demoShops?.map((shop) => shop.id) ?? [];
@@ -257,7 +256,7 @@ export function HomePage() {
             ) : (
               <div className="space-y-3">
                 {catalogGroups.map((g) => (
-                  <CatalogGroupCard key={g.medicineId} group={g} />
+                  <CatalogGroupCard key={g.key} group={g} />
                 ))}
               </div>
             )}

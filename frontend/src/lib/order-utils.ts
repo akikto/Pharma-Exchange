@@ -1,3 +1,4 @@
+import { formatPrice, formatTotals } from '@/lib/utils';
 import type { BuyRequest, Order } from '@/types';
 import { effectiveBuyRequestStatus } from '@/lib/buy-request-utils';
 
@@ -73,22 +74,22 @@ export interface OrderStats {
   active: number;
   delivered: number;
   cancelled: number;
-  totalSpent: number;
+  /** Formatted value of the delivered orders. */
+  totalSpent: string;
 }
 
 export function computeOrderStats(orders: Order[]): OrderStats {
+  const delivered = orders.filter((order) => order.status === 'DELIVERED');
+  const totalSpent = formatTotals(delivered.map((order) => ({ amount: order.totalAmount, currency: order.currency })));
   return orders.reduce<OrderStats>(
     (acc, order) => {
       acc.total += 1;
       if (isActiveOrder(order.status)) acc.active += 1;
-      if (order.status === 'DELIVERED') {
-        acc.delivered += 1;
-        acc.totalSpent += Number(order.totalAmount);
-      }
+      if (order.status === 'DELIVERED') acc.delivered += 1;
       if (order.status === 'CANCELLED') acc.cancelled += 1;
       return acc;
     },
-    { total: 0, active: 0, delivered: 0, cancelled: 0, totalSpent: 0 },
+    { total: 0, active: 0, delivered: 0, cancelled: 0, totalSpent },
   );
 }
 
@@ -105,9 +106,9 @@ export function buildOrderReceiptText(
     `Date: ${new Date(order.createdAt).toLocaleString()}`,
     '',
     'Items:',
-    ...order.items.map((i) => `  ${i.medicineName} × ${i.quantity} — ₹${Number(i.subtotal).toFixed(2)}`),
+    ...order.items.map((i) => `  ${i.medicineName} × ${i.quantity} — ${formatPrice(i.subtotal, order.currency)}`),
     '',
-    `Total: ₹${Number(order.totalAmount).toFixed(2)}`,
+    `Total: ${formatPrice(order.totalAmount, order.currency)}`,
   ];
   if (payments && payments.length > 0) {
     lines.push('', 'Payments:');
@@ -122,8 +123,16 @@ export function canTrackOrder(status: string): boolean {
   return ['PACKED', 'SHIPPED'].includes(status);
 }
 
-export function simulatedEtaHours(status: string): number {
-  if (status === 'PACKED') return 48;
-  if (status === 'SHIPPED') return 12;
-  return 24;
+/** Mirrors the server: a buyer can cancel until packing, a seller until shipping. */
+export function canCancelOrder(status: string, role: 'buyer' | 'seller'): boolean {
+  const open = role === 'seller' ? ['CONFIRMED', 'PACKED'] : ['CREATED', 'CONFIRMED'];
+  return open.includes(status);
+}
+
+/** Longest delivery time the seller stated for the items, or null when none was given. */
+export function sellerDeliveryDays(order: Order): number | null {
+  const days = order.items
+    .map((item) => item.listing?.estimatedDeliveryDays)
+    .filter((value): value is number => typeof value === 'number');
+  return days.length > 0 ? Math.max(...days) : null;
 }

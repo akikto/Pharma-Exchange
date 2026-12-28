@@ -2,9 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { formatPrice, getExpiryStatus, getExpiryLabel } from '@/lib/utils';
 
 describe('formatPrice', () => {
-  it('formats amounts without currency symbol', () => {
+  it('formats amounts without a symbol when the currency is unknown', () => {
     expect(formatPrice(120)).toBe('120.00');
     expect(formatPrice(1500.5)).toBe('1,500.50');
+  });
+
+  it('shows the currency when it is known', () => {
+    expect(formatPrice('1500.5', 'INR')).toBe('₹1,500.50');
+    expect(formatPrice(1500, 'JPY')).toBe('¥1,500');
   });
 });
 

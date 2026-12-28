@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
 import { AppError } from './AppError';
@@ -21,6 +22,25 @@ export function errorHandler(err: Error, _req: Request, res: Response, _next: Ne
       error: 'Validation failed',
       code: 'VALIDATION_ERROR',
       details: err.errors.map((e) => ({ path: e.path.join('.'), message: e.message })),
+    });
+    return;
+  }
+
+  if (err instanceof MulterError) {
+    const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+    res.status(tooLarge ? 413 : 400).json({
+      error: tooLarge ? 'The file is too large' : err.message,
+      code: tooLarge ? 'FILE_TOO_LARGE' : 'UPLOAD_ERROR',
+    });
+    return;
+  }
+
+  // body-parser and similar middleware mark client mistakes (bad JSON, body too large) with a 4xx status.
+  const clientStatus = (err as { status?: unknown }).status;
+  if (typeof clientStatus === 'number' && clientStatus >= 400 && clientStatus < 500) {
+    res.status(clientStatus).json({
+      error: clientStatus === 413 ? 'The request is too large' : 'Malformed request',
+      code: 'BAD_REQUEST',
     });
     return;
   }

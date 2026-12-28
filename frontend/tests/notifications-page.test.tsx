@@ -76,7 +76,7 @@ describe('NotificationsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     get.mockImplementation((url: string) => {
-      if (url === '/notifications') {
+      if (url === '/notifications?limit=100') {
         return Promise.resolve({ data: notifications, unreadCount: 1 });
       }
       return Promise.resolve(null);
@@ -88,7 +88,7 @@ describe('NotificationsPage', () => {
 
   it('shows mark all read disabled when there are no unread notifications', async () => {
     get.mockImplementation((url: string) => {
-      if (url === '/notifications') {
+      if (url === '/notifications?limit=100') {
         return Promise.resolve({
           data: notifications.map((notification) => ({ ...notification, isRead: true })),
           unreadCount: 0,

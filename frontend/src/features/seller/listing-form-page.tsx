@@ -87,7 +87,7 @@ export function ListingFormPage() {
         batchNumber: existing.batchNumber,
         mfgDate: existing.mfgDate.slice(0, 10),
         expiryDate: existing.expiryDate.slice(0, 10),
-        purchasePrice: String(existing.sellingPrice),
+        purchasePrice: existing.purchasePrice != null ? String(existing.purchasePrice) : '',
         sellingPrice: String(existing.sellingPrice),
         discountPercent: String(existing.discountPercent),
         availableQty: String(existing.availableQty),
@@ -407,18 +407,18 @@ export function ListingFormPage() {
 
             <div><Label htmlFor="listing-batch-number">Batch Number</Label><Input id="listing-batch-number" value={form.batchNumber} onChange={(e) => setForm({ ...form, batchNumber: e.target.value })} required /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Mfg Date</Label><Input type="date" value={form.mfgDate} onChange={(e) => setForm({ ...form, mfgDate: e.target.value })} required /></div>
-              <div><Label>Expiry Date</Label><Input type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} required /></div>
+              <div><Label htmlFor="listing-mfgDate">Mfg Date</Label><Input id="listing-mfgDate" type="date" value={form.mfgDate} onChange={(e) => setForm({ ...form, mfgDate: e.target.value })} required /></div>
+              <div><Label htmlFor="listing-expiryDate">Expiry Date</Label><Input id="listing-expiryDate" type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} required /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Purchase Price</Label><Input type="number" value={form.purchasePrice} onChange={(e) => setForm({ ...form, purchasePrice: e.target.value })} required /></div>
-              <div><Label>Selling Price</Label><Input type="number" value={form.sellingPrice} onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} required /></div>
+              <div><Label htmlFor="listing-purchasePrice">Purchase Price</Label><Input id="listing-purchasePrice" type="number" min="0.01" step="0.01" value={form.purchasePrice} onChange={(e) => setForm({ ...form, purchasePrice: e.target.value })} required /></div>
+              <div><Label htmlFor="listing-sellingPrice">Selling Price</Label><Input id="listing-sellingPrice" type="number" min="0.01" step="0.01" value={form.sellingPrice} onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} required /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Discount %</Label><Input type="number" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} /></div>
-              <div><Label>Available Qty</Label><Input type="number" value={form.availableQty} onChange={(e) => setForm({ ...form, availableQty: e.target.value })} required /></div>
+              <div><Label htmlFor="listing-discountPercent">Discount %</Label><Input id="listing-discountPercent" type="number" min="0" max="100" step="any" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} /></div>
+              <div><Label htmlFor="listing-availableQty">Available Qty</Label><Input id="listing-availableQty" type="number" min="1" value={form.availableQty} onChange={(e) => setForm({ ...form, availableQty: e.target.value })} required /></div>
             </div>
-            <div><Label>MOQ</Label><Input type="number" value={form.moq} onChange={(e) => setForm({ ...form, moq: e.target.value })} required /></div>
+            <div><Label htmlFor="listing-moq">MOQ</Label><Input id="listing-moq" type="number" min="1" value={form.moq} onChange={(e) => setForm({ ...form, moq: e.target.value })} required /></div>
             <div><Label>Low Stock Threshold (optional)</Label><Input type="number" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} placeholder="Default: max(MOQ×2, 20)" /></div>
 
             <fieldset className="space-y-2 rounded-[var(--radius-md)] border border-border-subtle p-3">

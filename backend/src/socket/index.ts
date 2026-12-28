@@ -37,7 +37,8 @@ export function initializeSocket(httpServer: HttpServer): Server {
     if (!token) return next(new Error('Authentication required'));
 
     try {
-      const payload = jwt.verify(token, env.JWT_SECRET) as SocketUser;
+      const payload = jwt.verify(token, env.JWT_SECRET) as SocketUser & { jti?: string };
+      if (payload.jti) throw new Error('Refresh tokens cannot open a socket');
       socket.data.user = payload;
       next();
     } catch {
@@ -73,15 +74,15 @@ export function initializeSocket(httpServer: HttpServer): Server {
       mediaUrl?: string;
     }) => {
       try {
-        const message = await chatService.sendMessage(
+        // sendMessage broadcasts to the room itself.
+        await chatService.sendMessage(
           user.userId,
           data.conversationId,
           data.content,
-          data.type ?? MessageType.TEXT,
+          data.type === MessageType.SYSTEM ? MessageType.TEXT : data.type ?? MessageType.TEXT,
           data.mediaUrl
         );
 
-        socketIo!.to(`conversation:${data.conversationId}`).emit('message:new', message);
       } catch (err) {
         socket.emit('error', { message: (err as Error).message });
       }
@@ -101,10 +102,12 @@ export function initializeSocket(httpServer: HttpServer): Server {
     });
 
     socket.on('typing:start', (conversationId: string) => {
+      if (!socket.rooms.has(`conversation:${conversationId}`)) return;
       socket.to(`conversation:${conversationId}`).emit('typing:start', { userId: user.userId, conversationId });
     });
 
     socket.on('typing:stop', (conversationId: string) => {
+      if (!socket.rooms.has(`conversation:${conversationId}`)) return;
       socket.to(`conversation:${conversationId}`).emit('typing:stop', { userId: user.userId, conversationId });
     });
 

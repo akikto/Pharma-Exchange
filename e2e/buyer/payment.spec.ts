@@ -24,7 +24,7 @@ test.describe('Payment checkout (mocked Razorpay)', () => {
       const json = await response.json();
       await route.fulfill({
         response,
-        json: { ...json, payments: { provider: 'RAZORPAY', enabled: true, currency: 'INR' } },
+        json: { ...json, payments: { provider: 'RAZORPAY', enabled: true, currency: 'BDT' } },
       });
     });
     await page.addInitScript(() => {

@@ -1,12 +1,16 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api';
+import { useAuthStore } from '@/stores/auth-store';
 import { QUERY_STALE_TIMES } from '@/lib/query-config';
 import type { Listing, PaginatedResponse } from '@/types';
 
+/** Leaves out sellers in other countries, except when one seller's own listings are asked for. */
 export function useListings(
-  params: Record<string, string | number | undefined> = {},
+  filters: Record<string, string | number | undefined> = {},
   options?: { enabled?: boolean },
 ) {
+  const country = useAuthStore((s) => s.user?.pharmacy?.country) ?? undefined;
+  const params = filters.pharmacyId ? filters : { country, ...filters };
   return useInfiniteQuery({
     queryKey: ['listings', params],
     queryFn: ({ pageParam = 1 }) => {

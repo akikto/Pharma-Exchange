@@ -30,7 +30,7 @@ export function PaymentHistoryPanel({ payments, loading }: PaymentHistoryPanelPr
               label={t(`payments.attemptStatus.${payment.status.toLowerCase()}`, { defaultValue: payment.status })}
               variant={paymentAttemptChipVariant(payment.status)}
             />
-            <span className="font-medium tabular-nums">{formatPrice(payment.amount)} {payment.currency}</span>
+            <span className="font-medium tabular-nums">{formatPrice(payment.amount, payment.currency)}</span>
           </div>
           <dl className="grid gap-1 text-xs text-text-secondary">
             <div className="flex justify-between gap-2">
@@ -56,7 +56,7 @@ export function PaymentHistoryPanel({ payments, loading }: PaymentHistoryPanelPr
               {payment.refunds.map((refund) => (
                 <div key={refund.id} className="flex justify-between gap-2 text-xs">
                   <span>{t(`payments.refundStatus.${refund.status.toLowerCase()}`, { defaultValue: refund.status })}</span>
-                  <span className="tabular-nums">{formatPrice(refund.amount)}</span>
+                  <span className="tabular-nums">{formatPrice(refund.amount, payment.currency)}</span>
                 </div>
               ))}
             </div>

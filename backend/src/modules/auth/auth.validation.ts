@@ -46,6 +46,12 @@ export const notificationPrefsSchema = z.object({
   promotions: z.boolean().optional(),
 });
 
+export const deleteAccountSchema = z.object({
+  confirm: z.literal('DELETE'),
+  /** Required when the account has a password. */
+  password: z.string().optional(),
+});
+
 export const updateProfileSchema = z.object({
   firstName: z.string().trim().min(1).optional(),
   lastName: z.string().trim().min(1).optional(),

@@ -214,6 +214,8 @@ model User {
   theme         String    @default("light")
   notificationPrefs Json?   @default("{}")
   lastLoginAt   DateTime?
+  /// Set when the owner deleted the account; the row then holds no personal data.
+  deletedAt     DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -292,6 +294,10 @@ model Pharmacy {
   city               String
   district           String
   postalCode         String?
+  /// ISO 3166-1 alpha-2. Null only for pharmacies registered before countries were recorded.
+  country            String?
+  /// ISO 4217, derived from the country. Listing prices are in this currency.
+  currency           String?
   latitude           Float?
   longitude          Float?
   description        String?
@@ -315,6 +321,7 @@ model Pharmacy {
   homeBanners         HomeBanner[]
 
   @@index([city])
+  @@index([country])
   @@index([verificationStatus])
   @@index([latitude, longitude])
 }
@@ -468,6 +475,7 @@ model BuyRequest {
   sellerId    String
   status      BuyRequestStatus @default(PENDING)
   totalAmount Decimal          @db.Decimal(12, 2)
+  currency    String?
   note        String?
   sellerNote  String?
   expiresAt   DateTime?
@@ -513,6 +521,7 @@ model Order {
   paymentStatus PaymentStatus @default(PENDING)
   paymentMethod OrderPaymentMethod?
   totalAmount   Decimal       @db.Decimal(12, 2)
+  currency      String?
   shippingAddress String?
   notes         String?
   cancelledAt   DateTime?

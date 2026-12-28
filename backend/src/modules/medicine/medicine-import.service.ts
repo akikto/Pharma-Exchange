@@ -273,31 +273,28 @@ export class MedicineImportService {
     let updated = 0;
     const importErrors: MedicineImportRowError[] = [...preview.errors];
 
-    const batchSize = 50;
+    const batchSize = 10;
     for (let i = 0; i < validated.length; i += batchSize) {
       const batch = validated.slice(i, i + batchSize);
-      await prisma.$transaction(async (tx) => {
-        for (const item of batch) {
-          try {
-            if (item.existingId) {
-              await tx.medicine.update({
-                where: { id: item.existingId },
-                data: item.data as never,
-              });
-              updated += 1;
-            } else {
-              await tx.medicine.create({ data: item.data as never });
-              created += 1;
-            }
-          } catch (err) {
-            importErrors.push({
-              row: item.row,
-              name: item.data.name,
-              message: err instanceof Error ? err.message : 'Database error',
+      // Rows are saved independently. Inside one PostgreSQL transaction, a single
+      // bad row would roll back the rest while they were still counted as saved.
+      await Promise.all(batch.map(async (item) => {
+        try {
+          if (item.existingId) {
+            await prisma.medicine.update({
+              where: { id: item.existingId },
+              data: item.data as never,
             });
+            updated += 1;
+          } else {
+            await prisma.medicine.create({ data: item.data as never });
+            created += 1;
           }
+        } catch (err) {
+          logger.warn('Medicine import row failed', { row: item.row, error: (err as Error).message });
+          importErrors.push({ row: item.row, name: item.data.name, message: 'Could not save this row' });
         }
-      });
+      }));
     }
 
     const failed = importErrors.length;

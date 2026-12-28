@@ -46,7 +46,7 @@ describe('Admin Dashboard TopBar marketplace back', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     apiGet.mockResolvedValue({
-      gmv: 0,
+      gmv: [],
       activePharmacies: 0,
       pendingVerifications: 0,
       openReports: 0,

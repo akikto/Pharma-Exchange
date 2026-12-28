@@ -8,7 +8,8 @@ import { validate } from '../../shared/middleware/validate.middleware';
 import { analyticsService } from '../analytics/analytics.service';
 import { pharmacyService } from '../pharmacy/pharmacy.service';
 import { reportService } from '../report/report.service';
-import { paginationMeta } from '../../shared/utils/helpers';
+import { paginationMeta, parseEnumQuery, parsePagination } from '../../shared/utils/helpers';
+import { countrySchema } from '../../shared/utils/countries';
 import prisma from '../../config/database';
 import { notificationService } from '../notification';
 import { broadcastSchema } from '../notification/notification.validation';
@@ -43,6 +44,7 @@ const pharmacyUpdateSchema = z
     city: z.string().trim().min(1).max(100).optional(),
     district: z.string().trim().min(1).max(100).optional(),
     postalCode: z.string().trim().max(20).nullable().optional(),
+    country: countrySchema.optional(),
     description: z.string().trim().max(2000).nullable().optional(),
     ownerPhone: z.string().trim().min(10).max(20).nullable().optional(),
   })
@@ -70,9 +72,9 @@ class AdminController {
 
   async verifications(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { status = 'PENDING', page = '1', limit = '20' } = req.query;
-      const p = parseInt(String(page)), l = parseInt(String(limit));
-      const result = await pharmacyService.getVerificationQueue(status as never, p, l, (p - 1) * l);
+      const { page: p, limit: l, skip } = parsePagination(req.query);
+      const status = parseEnumQuery(VerificationStatus, req.query.status) ?? VerificationStatus.PENDING;
+      const result = await pharmacyService.getVerificationQueue(status, p, l, skip);
       res.json({ data: result.data, pagination: paginationMeta(p, l, result.total) });
     } catch (err) { next(err); }
   }
@@ -122,9 +124,9 @@ class AdminController {
 
   async reports(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { status = 'OPEN', page = '1', limit = '20' } = req.query;
-      const p = parseInt(String(page)), l = parseInt(String(limit));
-      const result = await reportService.list(status as ReportStatus, p, l);
+      const { page: p, limit: l } = parsePagination(req.query);
+      const status = parseEnumQuery(ReportStatus, req.query.status) ?? ReportStatus.OPEN;
+      const result = await reportService.list(status, p, l);
       res.json({ data: result.data, pagination: paginationMeta(p, l, result.total) });
     } catch (err) { next(err); }
   }
@@ -146,8 +148,8 @@ class AdminController {
 
   async users(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { page = '1', limit = '20', q } = req.query;
-      const p = parseInt(String(page)), l = parseInt(String(limit)), skip = (p - 1) * l;
+      const { q } = req.query;
+      const { page: p, limit: l, skip } = parsePagination(req.query);
       const where = q ? {
         OR: [
           { firstName: { contains: String(q), mode: 'insensitive' as const } },
@@ -173,12 +175,11 @@ class AdminController {
 
   async payments(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { page = '1', limit = '20', status } = req.query;
-      const p = parseInt(String(page)), l = parseInt(String(limit));
+      const { page: p, limit: l } = parsePagination(req.query);
       const result = await paymentsService.listForAdmin(
         p,
         l,
-        status ? (String(status) as PaymentAttemptStatus) : undefined,
+        parseEnumQuery(PaymentAttemptStatus, req.query.status),
       );
       res.json({ data: result.data, pagination: paginationMeta(p, l, result.total) });
     } catch (err) { next(err); }

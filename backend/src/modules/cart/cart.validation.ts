@@ -8,6 +8,7 @@ export interface ListingCartContext {
   moq: number;
   availableQty: number;
   status: string;
+  expiryDate?: Date;
   medicine?: { name: string } | null;
 }
 
@@ -29,7 +30,8 @@ export function validateCartQuantity(
   listing: ListingCartContext,
   quantity: number,
 ): CartQuantityIssue | null {
-  if (listing.status !== 'ACTIVE') {
+  const expired = listing.expiryDate !== undefined && listing.expiryDate.getTime() <= Date.now();
+  if (listing.status !== 'ACTIVE' || expired) {
     return { code: 'LISTING_UNAVAILABLE', message: 'Listing is no longer available' };
   }
   if (quantity < listing.moq) {

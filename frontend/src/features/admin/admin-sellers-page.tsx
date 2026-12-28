@@ -27,7 +27,9 @@ import {
   type AdminSellerListItem,
   type PharmacyVerificationStatus,
 } from '@/lib/admin-sellers';
-import { cn } from '@/lib/utils';
+import { CountrySelect } from '@/components/pharmacy/country-select';
+import { Label } from '@/components/ui/label';
+import { cn, countryName } from '@/lib/utils';
 
 const VERIFICATION_FILTERS: Array<PharmacyVerificationStatus | 'ALL'> = [
   'ALL',
@@ -223,7 +225,7 @@ function SellerRow({
     <tr className="border-t border-border-subtle" data-testid={`admin-seller-row-${seller.id}`}>
       <td className="px-3 py-3">
         <p className="font-medium">{seller.name}</p>
-        <p className="text-xs text-text-secondary">{seller.city} · {seller.licenseNumber}</p>
+        <p className="text-xs text-text-secondary">{seller.city}, {seller.country ? countryName(seller.country) : t('admin.sellers.noCountry')} · {seller.licenseNumber}</p>
       </td>
       <td className="px-3 py-3 text-xs text-text-secondary">
         {seller.owner?.name ?? '—'}
@@ -292,6 +294,7 @@ function SellerDetailDialog({
       city: seller.city,
       district: seller.district,
       postalCode: seller.postalCode ?? '',
+      country: seller.country ?? undefined,
       description: seller.description ?? '',
     });
     setOwnerPhone(seller.owner?.phone ?? '');
@@ -352,6 +355,7 @@ function SellerDetailDialog({
           city: form.city?.trim(),
           district: form.district?.trim(),
           postalCode: form.postalCode?.trim() || null,
+          country: form.country || undefined,
           description: form.description?.trim() || null,
           ownerPhone: ownerPhone.trim() || null,
         },
@@ -415,6 +419,15 @@ function SellerDetailDialog({
                     <Input value={form.district ?? ''} onChange={(e) => setForm((f) => ({ ...f, district: e.target.value }))} placeholder={t('admin.sellers.fields.district')} />
                   </div>
                   <Input value={form.postalCode ?? ''} onChange={(e) => setForm((f) => ({ ...f, postalCode: e.target.value }))} placeholder={t('admin.sellers.fields.postalCode')} />
+                  <div>
+                    <Label htmlFor="admin-seller-country">{t('country.label')}</Label>
+                    <CountrySelect
+                      id="admin-seller-country"
+                      value={form.country ?? ''}
+                      onChange={(country) => setForm((f) => ({ ...f, country }))}
+                    />
+                    <p className="mt-1 text-xs text-text-secondary">{t('admin.sellers.countryHint')}</p>
+                  </div>
                   <Input
                     value={ownerPhone}
                     onChange={(e) => setOwnerPhone(e.target.value)}
@@ -443,7 +456,7 @@ function SellerDetailDialog({
                   <dt className="text-text-secondary">{t('admin.sellers.fields.license')}</dt>
                   <dd>{seller.licenseNumber}</dd>
                   <dt className="text-text-secondary">{t('admin.sellers.fields.address')}</dt>
-                  <dd>{seller.address}, {seller.city}, {seller.district}</dd>
+                  <dd>{seller.address}, {seller.city}, {seller.district}, {seller.country ? countryName(seller.country) : t('admin.sellers.noCountry')}</dd>
                   <dt className="text-text-secondary">{t('admin.sellers.fields.owner')}</dt>
                   <dd>{seller.owner?.name ?? '—'} · {seller.owner?.email ?? '—'}</dd>
                   <dt className="text-text-secondary">{t('admin.sellers.fields.ownerPhone')}</dt>

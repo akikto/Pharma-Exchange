@@ -6,10 +6,9 @@
 > **`/privacy-policy`**. Both must be updated together — see
 > [PLAY-STORE-COMPLIANCE.md § Content parity](PLAY-STORE-COMPLIANCE.md#content-parity).
 
-**Effective date:** 2026-01-15
-**Last reviewed:** 2026-01-15
+**Effective date:** 2026-12-28
+**Last reviewed:** 2026-12-28
 
-Pharma-Exchange is operated in the People's Republic of Bangladesh.
 Questions? [legal@pharma-exchange.bd](mailto:legal@pharma-exchange.bd)
 
 ---
@@ -17,7 +16,7 @@ Questions? [legal@pharma-exchange.bd](mailto:legal@pharma-exchange.bd)
 ## 1. Who we are
 
 Pharma-Exchange (“we”, “our”, “the app”) is a business-to-business medicine
-marketplace connecting verified pharmacies and buyers in Bangladesh. This
+marketplace connecting verified pharmacies in different countries. This
 Privacy Policy explains what personal data we collect when you use our
 website, mobile app, and API, why we collect it, how it is stored, and the
 choices you have.
@@ -31,7 +30,7 @@ choices you have.
 - Preferred language and theme
 - Notification preferences (email / push / SMS)
 
-### 2.2 Verification data (sellers only)
+### 2.2 Verification data (every pharmacy that trades)
 - Pharmacy name, address and district
 - Trade licence number and uploaded licence document
 - Drug licence number and uploaded licence document
@@ -73,7 +72,7 @@ cookies or trackers.
 ## 3. Why we collect it (legal basis)
 
 - **Contract**: to create accounts, list medicines, match buyers with sellers, take orders and settle payments.
-- **Legal obligation**: to verify pharmacy licences under the Drugs (Control) Ordinance 1982 and to keep the audit trail required for pharmaceutical wholesale commerce.
+- **Legal obligation**: to verify pharmacy licences under the medicines laws that apply to them, and to keep the audit trail required for pharmaceutical wholesale commerce.
 - **Legitimate interest**: fraud prevention, security (rate limiting, HMAC signing, revocation checks), service improvement.
 - **Consent**: for optional features such as push notifications and marketing emails. Consent may be withdrawn at any time.
 
@@ -85,6 +84,9 @@ cookies or trackers.
 - **Email (SMTP)** — password-reset delivery metadata per your mail provider.
 
 ## 5. Sharing and disclosure
+
+Our providers may process data in countries other than yours. By law or
+contract, they must protect it wherever it is processed.
 
 We share data only with the sub-processors above and, when strictly required:
 
@@ -99,28 +101,33 @@ We never sell your data. We do not use it to train external AI models.
 - **Push notifications** — optional; order updates, chat, price alerts.
 - **Camera / photo library** — optional; licence documents and product photos.
 - **Storage** — optional; saving invoices/receipts.
-- **Location** — optional; only if you tap “nearest pharmacy”; never collected in the background.
+- **Location** — optional; finding nearby pharmacies, and saving your shop's location when you register it so that buyers can find it; never collected in the background.
 
 Each permission is requested with an on-screen rationale and can be revoked in device settings.
 
 ## 7. Retention
 
-- Account data: active + 24 months after deactivation → anonymised.
+- Account data: while the account is active. When you delete your account, it is erased or anonymised at once.
+- Records of completed and cancelled orders keep the trading pharmacy's name and licence number, so that medicine stays traceable.
 - Order / invoice / payment records: 5 years (statutory requirement).
 - Chat messages: 12 months, then cold storage.
 - Server / rate-limit logs: 30 days.
 
 ## 8. Your rights
 
-Under Bangladesh's Digital Security Act 2018 and general privacy best
-practice you have the right to access, correct, delete, export, and object
-to processing of your personal data. Email
+Wherever you live, you have the right to access, correct, delete, export, and
+object to processing of your personal data. The data protection law of your
+country may give you more, including the right to complain to its data
+protection authority. Email
 [privacy@pharma-exchange.bd](mailto:privacy@pharma-exchange.bd) with your
 registered email/phone number. We reply within 30 days.
 
 ## 9. Account deletion
 
-- **In-app:** *Settings → Account → Delete account*. Requires re-authentication. Executes within 30 days (retention above applies to legal records).
+- **In-app:** *Settings → Account → Delete account*, or open `/delete-account` on our website. You confirm with your password if your account has one. It takes effect at once and cannot be undone.
+- **Erased:** your name, email, phone number and sign-in; your shop's address and location; your documents, photos and voice messages; your cart, watchlist, alerts and notifications.
+- **Kept:** order and payment records (see section 7), and text messages and reviews you wrote, shown as “Deleted user”.
+- **Open orders:** finish, cancel or refund them first, because goods or money are still owed.
 - **Email:** [privacy@pharma-exchange.bd](mailto:privacy@pharma-exchange.bd) from your registered address.
 
 ## 10. Security

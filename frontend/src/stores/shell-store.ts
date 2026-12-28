@@ -10,6 +10,7 @@ export interface BuyRequestModalContext {
   listingId: string;
   medicineName: string;
   finalPrice: number;
+  currency?: string | null;
   moq: number;
   availableQty: number;
   sellerId: string;

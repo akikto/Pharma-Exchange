@@ -226,7 +226,7 @@ export function LoginPage() {
                 id="identifier"
                 type={isEmail ? 'email' : 'tel'}
                 autoComplete={isEmail ? 'email' : 'tel'}
-                placeholder={isEmail ? 'buyer@pharmex.bd' : '+919XXXXXXXXX'}
+                placeholder={isEmail ? 'name@example.com' : '+91 98765 43210'}
                 {...loginForm.register('identifier')}
               />
               {loginForm.formState.errors.identifier && (

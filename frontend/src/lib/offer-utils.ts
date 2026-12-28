@@ -15,41 +15,6 @@ export function formatSavingsPercent(price: number, bestPrice: number): number {
   return Math.round(((price - bestPrice) / price) * 100);
 }
 
-/** Deterministic pseudo-random from string seed (0–1). */
-function seededRandom(seed: string, index: number): number {
-  let hash = 0;
-  const str = `${seed}-${index}`;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  return (Math.abs(hash) % 1000) / 1000;
-}
-
-export interface PriceTrendPoint {
-  date: string;
-  price: number;
-}
-
-/** Simulated 30-day price history for demo chart. */
-export function generatePriceTrend(medicineId: string, currentPrice: number): PriceTrendPoint[] {
-  const points: PriceTrendPoint[] = [];
-  const base = currentPrice * 1.12;
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const variance = (seededRandom(medicineId, i) - 0.5) * 0.08;
-    const trend = (29 - i) / 29 * 0.12;
-    const price = Math.max(currentPrice * 0.85, base * (1 - trend + variance));
-    points.push({
-      date: d.toISOString().slice(0, 10),
-      price: Math.round(price * 100) / 100,
-    });
-  }
-  points[points.length - 1]!.price = currentPrice;
-  return points;
-}
-
 export function normalizePhoneToE164(phone: string): string | null {
   const trimmed = phone.trim();
   if (!trimmed) return null;
@@ -66,12 +31,16 @@ export function normalizePhoneToE164(phone: string): string | null {
 export function formatPhoneHref(phone?: string | null): string | null {
   if (!phone) return null;
   const e164 = normalizePhoneToE164(phone);
-  return e164 ? `tel:${e164}` : null;
+  if (!e164) return null;
+  // An unknown national number is dialled as saved instead of guessing a country.
+  const guessed = !phone.trim().startsWith('+') && !/^\+91[6-9]\d{9}$/.test(e164);
+  return guessed ? `tel:${phone.replace(/\D/g, '')}` : `tel:${e164}`;
 }
 
 export function formatWhatsAppHref(phone?: string | null, message?: string): string | null {
   const tel = formatPhoneHref(phone);
-  if (!tel) return null;
+  // WhatsApp needs the country code.
+  if (!tel?.startsWith('tel:+')) return null;
   const digits = tel.replace('tel:+', '');
   const text = message ? `?text=${encodeURIComponent(message)}` : '';
   return `https://wa.me/${digits}${text}`;

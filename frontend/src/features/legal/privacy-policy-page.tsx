@@ -8,8 +8,8 @@
 import { Link } from 'react-router-dom';
 import { LegalPage } from './legal-page';
 
-export const PRIVACY_EFFECTIVE_DATE = '2026-01-15';
-export const PRIVACY_LAST_REVIEWED = '2026-01-15';
+export const PRIVACY_EFFECTIVE_DATE = '2026-12-28';
+export const PRIVACY_LAST_REVIEWED = '2026-12-28';
 
 export function PrivacyPolicyPage() {
   return (
@@ -18,13 +18,13 @@ export function PrivacyPolicyPage() {
       title="Privacy Policy"
       effectiveDate={PRIVACY_EFFECTIVE_DATE}
       lastReviewed={PRIVACY_LAST_REVIEWED}
-      seoDescription="How Pharma-Exchange collects, uses and protects the data of pharmacies and buyers who use our Bangladesh B2B medicine marketplace."
+      seoDescription="How Pharma-Exchange collects, uses and protects the data of pharmacies and buyers who use our B2B medicine marketplace."
     >
       <Section title="1. Who we are">
         <p>
           Pharma-Exchange (“we”, “our”, “the app”) is a business-to-business
-          medicine marketplace connecting verified pharmacies and buyers in
-          Bangladesh. This Privacy Policy explains what personal data we
+          medicine marketplace connecting verified pharmacies in different
+          countries. This Privacy Policy explains what personal data we
           collect when you use our website, mobile app, and API, why we
           collect it, how it is stored, and the choices you have.
         </p>
@@ -40,7 +40,7 @@ export function PrivacyPolicyPage() {
             <li>Notification preferences (email / push / SMS)</li>
           </ul>
         </SubSection>
-        <SubSection title="2.2 Verification data (sellers only)">
+        <SubSection title="2.2 Verification data (every pharmacy that trades)">
           <ul className="list-disc pl-6">
             <li>Pharmacy name, address and district</li>
             <li>Trade licence number and uploaded licence document</li>
@@ -108,7 +108,7 @@ export function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>Legal obligation:</strong> to verify pharmacy licences
-            under the Drugs (Control) Ordinance 1982 and to keep the audit
+            under the medicines laws that apply to them, and to keep the audit
             trail required for pharmaceutical wholesale commerce.
           </li>
           <li>
@@ -149,6 +149,10 @@ export function PrivacyPolicyPage() {
       </Section>
 
       <Section title="5. Sharing and disclosure">
+        <p>
+          Our providers may process data in countries other than yours. By law
+          or contract, they must protect it wherever it is processed.
+        </p>
         <p>We share data only with the sub-processors listed above and, when strictly required:</p>
         <ul className="list-disc pl-6">
           <li>
@@ -158,7 +162,7 @@ export function PrivacyPolicyPage() {
           </li>
           <li>
             With regulators, courts, or law-enforcement agencies when we
-            receive a valid legal request under Bangladeshi law.
+            receive a valid legal request under applicable law.
           </li>
           <li>
             With auditors and payment reconciliation partners under a written
@@ -187,8 +191,10 @@ export function PrivacyPolicyPage() {
             or receipt.
           </li>
           <li>
-            <strong>Location:</strong> optional. Used only if you tap
-            “nearest pharmacy” — never collected in the background.
+            <strong>Location:</strong> optional. Used to find
+            nearby pharmacies, and to save your shop's location when you
+            register it so that buyers can find it. Never collected in the
+            background.
           </li>
         </ul>
         <p>
@@ -200,8 +206,13 @@ export function PrivacyPolicyPage() {
       <Section title="7. Retention">
         <ul className="list-disc pl-6">
           <li>
-            Account data: for as long as the account is active, plus 24
-            months after deactivation, then anonymised.
+            Account data: while the account is active. When you delete your
+            account, it is erased or anonymised at once.
+          </li>
+          <li>
+            Records of completed and cancelled orders keep the trading
+            pharmacy&apos;s name and licence number, so that medicine stays
+            traceable.
           </li>
           <li>
             Order, invoice, and payment records: 5 years (statutory
@@ -218,8 +229,9 @@ export function PrivacyPolicyPage() {
 
       <Section title="8. Your rights">
         <p>
-          Under Bangladesh's Digital Security Act 2018 and general privacy
-          best practice you have the right to:
+          Wherever you live, we give you the rights below. The data protection
+          law of your country may give you more, including the right to
+          complain to its data protection authority.
         </p>
         <ul className="list-disc pl-6">
           <li>Access the personal data we hold about you.</li>
@@ -243,8 +255,10 @@ export function PrivacyPolicyPage() {
         <ul className="list-disc pl-6">
           <li>
             <strong>In-app:</strong> <em>Settings → Account → Delete
-            account</em>. Requires re-authentication. Executes within 30 days
-            (retention above applies to legal records).
+            account</em>, or open{' '}
+            <Link className="underline" to="/delete-account">the deletion page</Link>.
+            You confirm with your password if your account has one. It takes
+            effect at once and cannot be undone.
           </li>
           <li>
             <strong>Email:</strong> write to{' '}
@@ -254,6 +268,14 @@ export function PrivacyPolicyPage() {
             from your registered address.
           </li>
         </ul>
+        <p>
+          We erase your name, email, phone number and sign-in; your
+          shop&apos;s address and location; your documents, photos and voice
+          messages; and your cart, watchlist, alerts and notifications. We
+          keep order and payment records (see section 7), and text messages
+          and reviews you wrote, shown as “Deleted user”. Finish, cancel or
+          refund open orders first, because goods or money are still owed.
+        </p>
       </Section>
 
       <Section title="10. Security">

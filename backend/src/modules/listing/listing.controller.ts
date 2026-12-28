@@ -20,7 +20,7 @@ export class ListingController {
 
   async getById(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const listing = await listingService.getById(req.params.id as string);
+      const listing = await listingService.getById(req.params.id as string, req.user?.userId);
       res.json(listing);
     } catch (err) { next(err); }
   }

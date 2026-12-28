@@ -26,7 +26,7 @@ export class AnalyticsService {
       prisma.order.findMany({
         where: { sellerId: pharmacy.id },
         take: 5, orderBy: { createdAt: 'desc' },
-        select: { id: true, orderNumber: true, status: true, totalAmount: true, createdAt: true },
+        select: { id: true, orderNumber: true, status: true, totalAmount: true, currency: true, createdAt: true },
       }),
       prisma.listing.count({
         where: {
@@ -39,6 +39,7 @@ export class AnalyticsService {
 
     return {
       todaySales: totalSales._sum.totalAmount ?? 0,
+      currency: pharmacy.currency,
       orderCount: totalSales._count,
       pendingBuyRequests: pendingRequests,
       activeListings,
@@ -62,9 +63,11 @@ export class AnalyticsService {
       topMedicines,
       ordersOverTime,
     ] = await Promise.all([
-      prisma.order.aggregate({
+      prisma.order.groupBy({
+        by: ['currency'],
         where: { status: OrderStatus.DELIVERED, deliveredAt: { gte: thirtyDaysAgo } },
         _sum: { totalAmount: true },
+        orderBy: { currency: 'asc' },
       }),
       prisma.pharmacy.count({ where: { verificationStatus: VerificationStatus.APPROVED, isActive: true } }),
       prisma.pharmacy.count({ where: { verificationStatus: { in: [VerificationStatus.PENDING, VerificationStatus.UNDER_REVIEW] } } }),
@@ -87,7 +90,7 @@ export class AnalyticsService {
     ]);
 
     return {
-      gmv: gmv._sum.totalAmount ?? 0,
+      gmv: gmv.map(({ currency, _sum }) => ({ currency, amount: _sum.totalAmount ?? 0 })),
       activePharmacies,
       pendingVerifications,
       openReports,

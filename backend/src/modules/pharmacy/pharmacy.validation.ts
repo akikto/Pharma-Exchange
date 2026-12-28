@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countrySchema } from '../../shared/utils/countries';
 import { DocumentType, VerificationStatus } from '@prisma/client';
 
 export const registerPharmacySchema = z.object({
@@ -8,14 +9,17 @@ export const registerPharmacySchema = z.object({
   city: z.string().min(2),
   district: z.string().min(2),
   postalCode: z.string().optional(),
+  country: countrySchema,
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   description: z.string().optional(),
 });
 
+export const pharmacyCountrySchema = z.object({ country: countrySchema });
+
 export const documentSchema = z.object({
   type: z.nativeEnum(DocumentType),
-  fileUrl: z.string().url(),
+  fileUrl: z.string().url().regex(/^https?:\/\//i, 'Must be a web link'),
   fileName: z.string(),
 });
 

@@ -3,17 +3,16 @@ import { Router } from 'express';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { authenticate } from '../../shared/middleware/auth.middleware';
 import { notificationService } from './notification.service';
-import { paginationMeta } from '../../shared/utils/helpers';
+import { paginationMeta, parsePagination } from '../../shared/utils/helpers';
 import { deleteNotificationsBulkSchema } from './notification.validation';
 import { AppError } from '../../shared/errors/AppError';
 
 class NotificationController {
   async list(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { unreadOnly, page = '1', limit = '20' } = req.query;
+      const { page, limit } = parsePagination(req.query);
       const result = await notificationService.list(
-        req.user!.userId, unreadOnly === 'true',
-        parseInt(String(page)), parseInt(String(limit))
+        req.user!.userId, req.query.unreadOnly === 'true', page, limit,
       );
       res.json({ data: result.data, unreadCount: result.unreadCount, pagination: paginationMeta(result.page, result.limit, result.total) });
     } catch (err) { next(err); }

@@ -104,7 +104,7 @@ export function useUpdateCartItem() {
 }
 
 export function useOrders(role: 'buyer' | 'seller' = 'buyer', status?: string) {
-  const params = new URLSearchParams({ role });
+  const params = new URLSearchParams({ role, limit: '100' });
   if (status) params.set('status', status);
   return useQuery({
     queryKey: ['orders', role, status],
@@ -146,7 +146,7 @@ export function useSetOrderPaymentMethod() {
 export function useBuyRequests(role: 'buyer' | 'seller' = 'buyer', options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['buy-requests', role],
-    queryFn: () => apiClient.get<PaginatedResponse<BuyRequest>>(`/buy-requests?role=${role}`),
+    queryFn: () => apiClient.get<PaginatedResponse<BuyRequest>>(`/buy-requests?role=${role}&limit=100`),
     enabled: options?.enabled ?? true,
   });
 }
@@ -275,7 +275,7 @@ export function useBulkRequests() {
 export function useCreateBulkRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Record<string, unknown>) => apiClient.post<BulkRequest>('/bulk-requests', body),
+    mutationFn: (body: Record<string, unknown>) => apiClient.post<BulkRequest & { notifiedSellers: number }>('/bulk-requests', body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bulk-requests'] });
       qc.invalidateQueries({ queryKey: ['seller-inventory'] });
@@ -295,7 +295,7 @@ export function useMedicines(q?: string) {
 export function useNotifications() {
   return useQuery({
     queryKey: ['notifications'],
-    queryFn: () => apiClient.get<{ data: Notification[]; unreadCount: number }>('/notifications'),
+    queryFn: () => apiClient.get<{ data: Notification[]; unreadCount: number }>('/notifications?limit=100'),
   });
 }
 

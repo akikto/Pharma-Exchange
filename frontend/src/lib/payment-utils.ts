@@ -91,5 +91,7 @@ export function canRequestRefund(
 ): boolean {
   if (paymentStatus !== 'PAID') return false;
   if (orderStatus === 'CANCELLED') return false;
-  return role === 'buyer' || role === 'seller' || role === 'admin';
+  // Once goods are packed, the seller decides on refunds. The server enforces the same rule.
+  if (role === 'buyer') return ['CREATED', 'CONFIRMED'].includes(orderStatus);
+  return true;
 }

@@ -8,6 +8,7 @@ describe('PATCH /api/v1/auth/me', () => {
   const app = createApp();
 
   beforeAll(async () => {
+    // Existing demo users keep their password: a new hash would end the sessions of test files running in parallel.
     const passwordHash = await bcrypt.hash('password123', 12);
     const buyerDefaults = {
       email: 'buyer@pharmex.bd',
@@ -29,7 +30,7 @@ describe('PATCH /api/v1/auth/me', () => {
     } else {
       await prisma.user.upsert({
         where: { email: buyerDefaults.email },
-        update: buyerDefaults,
+        update: { ...buyerDefaults, passwordHash: undefined },
         create: { ...buyerDefaults, role: 'USER' },
       });
     }
@@ -38,7 +39,6 @@ describe('PATCH /api/v1/auth/me', () => {
       where: { email: 'seller@pharmex.bd' },
       update: {
         phone: '+919153014194',
-        passwordHash,
         isActive: true,
       },
       create: {

@@ -9,6 +9,10 @@ export function mapPrismaError(err: Prisma.PrismaClientKnownRequestError): AppEr
         : String(err.meta?.target ?? 'field');
       return AppError.conflict(`A record with this ${target} already exists`);
     }
+    case 'P2025':
+      return AppError.notFound();
+    case 'P2003':
+      return AppError.badRequest('A referenced record does not exist');
     case 'P2021':
       return AppError.serviceUnavailable('Database schema is out of date. Run migrations and redeploy.');
     case 'P2022':

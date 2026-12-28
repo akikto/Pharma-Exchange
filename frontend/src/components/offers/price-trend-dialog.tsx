@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { TrendingUp } from 'lucide-react';
 import {
@@ -8,8 +8,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { generatePriceTrend } from '@/lib/offer-utils';
-import { formatPrice } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+import { apiClient } from '@/lib/api';
+import { formatDate, formatPrice } from '@/lib/utils';
 
 interface PriceTrendDialogProps {
   open: boolean;
@@ -17,14 +18,19 @@ interface PriceTrendDialogProps {
   medicineId: string;
   medicineName: string;
   currentPrice: number;
+  currency?: string | null;
 }
 
-export function PriceTrendDialog({ open, onOpenChange, medicineId, medicineName, currentPrice }: PriceTrendDialogProps) {
+interface PriceHistory {
+  data: { date: string; averagePrice: number; quantity: number }[];
+  days: number;
+}
+
+/** Two days of sales are the least that can show a direction. */
+const MIN_POINTS = 2;
+
+export function PriceTrendDialog({ open, onOpenChange, medicineId, medicineName, currentPrice, currency }: PriceTrendDialogProps) {
   const { t } = useTranslation();
-  const trend = useMemo(() => generatePriceTrend(medicineId, currentPrice), [medicineId, currentPrice]);
-  const maxPrice = Math.max(...trend.map((p) => p.price));
-  const minPrice = Math.min(...trend.map((p) => p.price));
-  const range = maxPrice - minPrice || 1;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -34,30 +40,56 @@ export function PriceTrendDialog({ open, onOpenChange, medicineId, medicineName,
             <TrendingUp className="h-5 w-5 text-primary" />
             {t('offer.priceTrend')}
           </DialogTitle>
-          <DialogDescription>{medicineName} · {t('offer.priceTrendSub')}</DialogDescription>
+          <DialogDescription>{medicineName}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-3" data-testid="price-trend-chart">
-          <div className="flex items-end gap-0.5 h-32 px-1">
-            {trend.map((point) => {
-              const height = ((point.price - minPrice) / range) * 100;
-              return (
-                <div
-                  key={point.date}
-                  className="flex-1 bg-primary/80 rounded-t-sm min-h-[4px]"
-                  style={{ height: `${Math.max(8, height)}%` }}
-                  title={`${point.date}: ${formatPrice(point.price)}`}
-                />
-              );
-            })}
-          </div>
-          <div className="flex justify-between text-xs text-text-secondary">
-            <span>{trend[0]?.date}</span>
-            <span className="font-medium text-primary">{formatPrice(currentPrice)}</span>
-            <span>{trend[trend.length - 1]?.date}</span>
-          </div>
-          <p className="text-[10px] text-text-disabled">{t('offer.priceTrendDisclaimer')}</p>
-        </div>
+
+        {open && <PriceHistoryChart medicineId={medicineId} currency={currency} />}
+
+        <p className="text-sm">
+          {t('offer.thisOffer')}: <span className="font-medium text-primary">{formatPrice(currentPrice, currency)}</span>
+        </p>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Mounted only while the dialog is open, so cards do not load history nobody asked for. */
+function PriceHistoryChart({ medicineId, currency }: { medicineId: string; currency?: string | null }) {
+  const { t } = useTranslation();
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['price-history', medicineId, currency],
+    queryFn: () => apiClient.get<PriceHistory>(`/medicines/${medicineId}/price-history${currency ? `?currency=${currency}` : ''}`),
+  });
+  const points = data?.data ?? [];
+
+  if (isLoading) return <Skeleton className="h-32 w-full" />;
+  if (isError) return <p className="text-sm text-danger">{t('offer.priceTrendError')}</p>;
+  if (points.length < MIN_POINTS) {
+    return (
+      <p className="py-6 text-center text-sm text-text-secondary" data-testid="price-trend-empty">
+        {t('offer.priceTrendEmpty')}
+      </p>
+    );
+  }
+
+  const highest = Math.max(...points.map((p) => p.averagePrice));
+  return (
+    <div className="space-y-3" data-testid="price-trend-chart">
+      <div className="flex h-32 items-end gap-1 px-1">
+        {points.map((point) => (
+          <div
+            key={point.date}
+            className="min-h-[4px] max-w-10 flex-1 rounded-t-sm bg-primary/80"
+            style={{ height: `${(point.averagePrice / highest) * 100}%` }}
+            title={`${formatDate(point.date)}: ${formatPrice(point.averagePrice, currency)}`}
+          />
+        ))}
+      </div>
+      <div className="flex justify-between text-xs text-text-secondary">
+        <span>{formatDate(points[0]!.date)} · {formatPrice(points[0]!.averagePrice, currency)}</span>
+        <span>{formatDate(points[points.length - 1]!.date)} · {formatPrice(points[points.length - 1]!.averagePrice, currency)}</span>
+      </div>
+      <p className="text-xs text-text-secondary">{t('offer.priceTrendSource', { days: data?.days ?? 30 })}</p>
+    </div>
   );
 }

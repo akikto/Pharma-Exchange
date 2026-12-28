@@ -9,6 +9,7 @@ import { appendFileSync } from 'node:fs';
 /** GHSA IDs documented in docs/BL-10-SECURITY-AUDIT.md accepted-risk table. */
 const ACCEPTED_GHSA = new Set([
   'GHSA-qwww-vcr4-c8h2', // react-router RSC CSRF — false positive on 7.18.2 (SPA only)
+  'GHSA-mrhx-c7xc-m3w5', // zod 3 memory use on huge collections — request bodies are capped at 2 MB; fix needs zod 4
 ]);
 
 const SEVERITY_RANK = { low: 1, moderate: 2, high: 3, critical: 4 };

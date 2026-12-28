@@ -15,7 +15,7 @@ export function CatalogGroupCard({ group, className }: CatalogGroupCardProps) {
 
   return (
     <Link
-      to={`/medicine/${group.medicineId}/compare`}
+      to={`/medicine/${group.medicineId}/compare${group.country ? `?country=${group.country}` : ''}`}
       data-testid={`catalog-group-${group.medicineId}`}
       className={cn(
         'block w-full text-left p-3 active:scale-[0.99]',
@@ -36,7 +36,7 @@ export function CatalogGroupCard({ group, className }: CatalogGroupCardProps) {
       </div>
       <div className="flex items-baseline justify-between mt-3 pt-3 border-t border-border-subtle">
         <span className="text-xs text-text-secondary">{t('home.bestPrice')}</span>
-        <span className="text-lg font-bold tabular-nums text-primary">{formatPrice(group.bestPrice)}</span>
+        <span className="text-lg font-bold tabular-nums text-primary">{formatPrice(group.bestPrice, group.currency)}</span>
       </div>
       {group.sellerCount > 1 && (
         <p className="text-[10px] text-primary mt-1">{t('home.compareOffers')}</p>

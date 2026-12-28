@@ -19,6 +19,7 @@ import {
   type WatchlistEntry,
 } from '@/hooks/use-watchlist';
 import { useAddToCart } from '@/hooks/use-api';
+import { useAuthStore } from '@/stores/auth-store';
 import { useToast } from '@/hooks/use-toast';
 import { formatPrice } from '@/lib/utils';
 import { trendLabel } from '@/lib/watchlist-utils';
@@ -134,7 +135,7 @@ function WatchlistRow({ item }: { item: WatchlistEntry }) {
             <p className="text-xs text-text-secondary">{item.medicine?.company ?? ''}</p>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               {item.bestPrice != null ? (
-                <span className="text-sm font-semibold tabular-nums">{formatPrice(item.bestPrice)}</span>
+                <span className="text-sm font-semibold tabular-nums">{formatPrice(item.bestPrice, item.bestPharmacy?.currency)}</span>
               ) : (
                 <span className="text-xs text-text-secondary">{t('watchlist.noOffers')}</span>
               )}
@@ -167,7 +168,7 @@ function WatchlistRow({ item }: { item: WatchlistEntry }) {
             <Input type="number" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} placeholder="0" />
           </div>
           <Button size="sm" variant="secondary" onClick={handleSetAlert}><Bell className="h-3.5 w-3.5" /></Button>
-          <Button size="sm" variant="tertiary" onClick={handleSimulate} title={t('watchlist.simulate')}><Zap className="h-3.5 w-3.5" /></Button>
+          {import.meta.env.DEV && <Button size="sm" variant="tertiary" onClick={handleSimulate} title={t('watchlist.simulate')}><Zap className="h-3.5 w-3.5" /></Button>}
         </div>
       </CardContent>
     </Card>
@@ -197,6 +198,7 @@ function AddToCartButton({ listingId, moq }: { listingId: string; moq: number })
 
 function AlertsPanel() {
   const { t } = useTranslation();
+  const currency = useAuthStore((s) => s.user?.pharmacy?.currency);
   const { data: alerts, isLoading: alertsLoading } = usePriceAlerts();
   const { data: triggered, isLoading: triggeredLoading } = useTriggeredAlerts();
   const updateAlert = useUpdatePriceAlert();
@@ -218,7 +220,7 @@ function AlertsPanel() {
               <div key={alert.id} className="flex items-center justify-between p-3 rounded-[var(--radius-md)] border border-border-subtle">
                 <div>
                   <p className="text-sm font-medium">{alert.medicine?.name ?? '—'}</p>
-                  <p className="text-xs text-text-secondary">{t('watchlist.maxPrice')}: {formatPrice(alert.maxPrice)}</p>
+                  <p className="text-xs text-text-secondary">{t('watchlist.maxPrice')}: {formatPrice(alert.maxPrice, currency)}</p>
                 </div>
                 <Button
                   size="sm"
@@ -245,7 +247,7 @@ function AlertsPanel() {
                   <div>
                     <p className="text-sm font-medium">{alert.medicine?.name ?? '—'}</p>
                     <p className="text-xs text-text-secondary">
-                      {formatPrice(alert.listingPrice)} ≤ {formatPrice(alert.maxPrice)}
+                      {formatPrice(alert.listingPrice, alert.listing?.pharmacy.currency)} ≤ {formatPrice(alert.maxPrice, alert.listing?.pharmacy.currency)}
                       {alert.isSimulated && ` · ${t('watchlist.simulated')}`}
                     </p>
                   </div>

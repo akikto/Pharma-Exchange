@@ -15,7 +15,7 @@ export function useNavBadges() {
 
   const { data: notifications } = useQuery({
     queryKey: ['notifications'],
-    queryFn: () => apiClient.get<{ unreadCount: number }>('/notifications'),
+    queryFn: () => apiClient.get<{ unreadCount: number }>('/notifications?limit=100'),
     refetchInterval: 60_000,
   });
 
@@ -32,7 +32,7 @@ export function useNavBadges() {
 
   const { data: sellerRequests } = useQuery({
     queryKey: ['buy-requests', 'seller'],
-    queryFn: () => apiClient.get<{ data: BuyRequest[] }>('/buy-requests?role=seller'),
+    queryFn: () => apiClient.get<{ data: BuyRequest[] }>('/buy-requests?role=seller&limit=100'),
     enabled: mode === 'seller',
     refetchInterval: 60_000,
   });

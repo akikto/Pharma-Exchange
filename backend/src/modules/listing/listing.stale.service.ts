@@ -59,6 +59,7 @@ export async function runStaleListingMaintenance(now = new Date()): Promise<Stal
       title: LISTING_STALE_REMINDER_TITLE,
       body: `${listing.medicine.name}: ${LISTING_STALE_REMINDER_BODY}`,
       data: { listingId: listing.id, kind: 'listing_stale_reminder' },
+      forcePush: true,
     });
     await prisma.listing.update({
       where: { id: listing.id },

@@ -26,6 +26,7 @@ import reviewRoutes from './modules/review/review.routes';
 import reportRoutes from './modules/report/report.routes';
 import uploadRoutes from './modules/upload/upload.routes';
 import { analyticsRouter, adminRouter } from './modules/admin/admin.routes';
+import cronRoutes from './modules/cron/cron.routes';
 import healthRoutes from './modules/health/health.routes';
 import aiMatchRoutes from './modules/ai-match/aiMatch.routes';
 import paymentsRoutes, { paymentsWebhookRouter } from './modules/payments/payments.routes';
@@ -75,6 +76,7 @@ export function createApp(): express.Application {
 
   const v1 = express.Router();
   v1.use('/health', healthRoutes);
+  v1.use('/cron', cronRoutes);
   v1.use('/auth', authRoutes);
   v1.use('/pharmacies', pharmacyRoutes);
   v1.use('/medicines', medicineRoutes);

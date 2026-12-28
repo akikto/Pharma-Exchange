@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
+import prisma from '../src/config/database';
 
 describe('Bulk Request API', () => {
   const app = createApp();
@@ -19,7 +20,7 @@ describe('Bulk Request API', () => {
     expect(medicineId).toBeTruthy();
   });
 
-  it('POST /api/v1/bulk-requests creates request and marketplace listing', async () => {
+  it('POST /api/v1/bulk-requests records the demand without inventing a sale listing', async () => {
     const res = await request(app)
       .post('/api/v1/bulk-requests')
       .set('Authorization', `Bearer ${token}`)
@@ -39,9 +40,10 @@ describe('Bulk Request API', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.requestNumber).toMatch(/^BLK-/);
-    expect(res.body.listingId).toBeTruthy();
-    expect(res.body.listing.status).toBe('ACTIVE');
-    expect(res.body.listing.availableQty).toBe(500);
+    expect(res.body.status).toBe('OPEN');
+    expect(res.body.listingId).toBeNull();
+    expect(typeof res.body.notifiedSellers).toBe('number');
+    expect(await prisma.listing.count({ where: { batchNumber: `BULK-${res.body.requestNumber}` } })).toBe(0);
   });
 
   it('GET /api/v1/bulk-requests lists pharmacy bulk requests', async () => {

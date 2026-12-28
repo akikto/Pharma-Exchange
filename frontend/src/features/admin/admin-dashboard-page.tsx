@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { apiClient } from '@/lib/api';
-import { formatPrice } from '@/lib/utils';
+import { formatTotals } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { AdminSellersPage } from '@/features/admin/admin-sellers-page';
 
@@ -20,7 +20,7 @@ export function AdminDashboardPage() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['admin', 'dashboard'],
     queryFn: () => apiClient.get<{
-      gmv: number; activePharmacies: number; pendingVerifications: number;
+      gmv: { currency: string | null; amount: string | number }[]; activePharmacies: number; pendingVerifications: number;
       openReports: number; totalOrders: number; activeListings: number;
     }>('/admin/dashboard'),
   });
@@ -46,7 +46,7 @@ export function AdminDashboardPage() {
       <TopBar title="Admin Dashboard" mobileBackToMarketplace />
       <div className="p-6 max-w-6xl mx-auto space-y-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">GMV (30d)</p><p className="text-xl font-bold tabular-nums">{formatPrice(data?.gmv ?? 0)}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">GMV (30d)</p><p className="text-xl font-bold tabular-nums">{formatTotals(data?.gmv ?? [])}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">Active Pharmacies</p><p className="text-xl font-bold">{data?.activePharmacies ?? 0}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">Pending Verifications</p><p className="text-xl font-bold text-warning">{data?.pendingVerifications ?? 0}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">Open Reports</p><p className="text-xl font-bold text-danger">{data?.openReports ?? 0}</p></CardContent></Card>

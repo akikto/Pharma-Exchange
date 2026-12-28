@@ -5,8 +5,7 @@ import { useNavBadges } from '@/hooks/use-nav-badges';
 import { useCart } from '@/hooks/use-api';
 import { useShellStore } from '@/stores/shell-store';
 import { Button } from '@/components/ui/button';
-import { cartGrandTotal } from '@/lib/cart-utils';
-import { formatPrice } from '@/lib/utils';
+import { formatCartTotal } from '@/lib/cart-utils';
 import { cn } from '@/lib/utils';
 
 const PREVIEW_LIMIT = 3;
@@ -21,7 +20,7 @@ export function RequestBottomSheet() {
 
   const grouped = cart?.groupedBySeller ?? {};
   const sellerIds = Object.keys(grouped);
-  const grandTotal = cartGrandTotal(grouped);
+  const grandTotal = formatCartTotal(grouped);
   const previewItems = cart?.items?.slice(0, PREVIEW_LIMIT) ?? [];
 
   const total = badges.cart + badges.requests;
@@ -46,7 +45,7 @@ export function RequestBottomSheet() {
           <ShoppingCart className="h-4 w-4 text-primary shrink-0" />
           <span className="truncate">{t('shell.cartItems', { count: badges.cart })}</span>
           {badges.cart > 0 && (
-            <span className="text-xs font-medium text-primary tabular-nums shrink-0">{formatPrice(grandTotal)}</span>
+            <span className="text-xs font-medium text-primary tabular-nums shrink-0">{grandTotal}</span>
           )}
           {badges.requests > 0 && (
             <>
@@ -84,7 +83,7 @@ export function RequestBottomSheet() {
 
           {sellerIds.length > 0 && (
             <p className="text-sm font-medium tabular-nums">
-              {t('cart.grandTotalLabel')}: {formatPrice(grandTotal)}
+              {t('cart.grandTotalLabel')}: {grandTotal}
             </p>
           )}
 

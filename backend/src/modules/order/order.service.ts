@@ -1,13 +1,12 @@
 import { NotificationType, OrderPaymentMethod, OrderStatus, PaymentStatus } from '@prisma/client';
 import prisma from '../../config/database';
-import { isRazorpayConfigured } from '../../config/env';
 import { AppError } from '../../shared/errors/AppError';
 import { getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
 import { notificationService } from '../notification';
 import { chatSystemService } from '../chat/chatSystem.service';
 import { paymentsService } from '../payments/payments.service';
 import { logger } from '../../shared/utils/logger';
-import { orderRequiresOnlinePaymentBeforeFulfillment } from './order.payment-method';
+import { isOnlinePaymentAvailable, orderRequiresOnlinePaymentBeforeFulfillment } from './order.payment-method';
 
 const SELLER_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
   [OrderStatus.CONFIRMED]: [OrderStatus.PACKED, OrderStatus.CANCELLED],
@@ -194,34 +193,42 @@ export class OrderService {
     await this.coordinatePaymentOnCancel(order, buyerId, 'USER', reason);
 
     const updated = await prisma.$transaction(async (tx) => {
-      const result = await tx.order.update({
-        where: { id: orderId },
+      // Conditional on the status read above, so stock is restored exactly once.
+      const claimed = await tx.order.updateMany({
+        where: { id: orderId, status: order.status },
         data: { status: OrderStatus.CANCELLED, cancelledAt: new Date(), cancelReason: reason },
       });
+      if (claimed.count === 0) throw AppError.badRequest('Order cannot be cancelled');
       await tx.orderStatusHistory.create({ data: { orderId, status: OrderStatus.CANCELLED, note: reason } });
       await this.restoreInventory(tx, order.items);
 
-      const seller = await tx.pharmacy.findUnique({ where: { id: order.sellerId } });
-      if (seller) {
-        await notificationService.create({
-          userId: seller.userId,
-          type: NotificationType.ORDER_UPDATE,
-          title: 'Order Cancelled',
-          body: `Order ${order.orderNumber} was cancelled by buyer`,
-          data: { orderId, role: 'seller' },
-        });
-      }
-
-      return result;
+      return tx.order.findUniqueOrThrow({ where: { id: orderId } });
     });
 
-    const seller = await prisma.pharmacy.findUnique({ where: { id: order.sellerId } });
-    if (seller) {
-      await chatSystemService.ensureOrderConversation(orderId, order.buyerId, seller.userId);
-      await chatSystemService.postOrderStatusMessage(orderId, buyerId, OrderStatus.CANCELLED, order.orderNumber);
-    }
-
+    await this.notifySellerOfCancellation(order, buyerId);
     return updated;
+  }
+
+  /** Runs after the commit: a slow push must not hold the transaction or fail the cancellation. */
+  private async notifySellerOfCancellation(
+    order: { id: string; buyerId: string; sellerId: string; orderNumber: string },
+    actorUserId: string,
+  ) {
+    try {
+      const seller = await prisma.pharmacy.findUnique({ where: { id: order.sellerId } });
+      if (!seller) return;
+      await notificationService.create({
+        userId: seller.userId,
+        type: NotificationType.ORDER_UPDATE,
+        title: 'Order Cancelled',
+        body: `Order ${order.orderNumber} was cancelled by buyer`,
+        data: { orderId: order.id, role: 'seller' },
+      });
+      await chatSystemService.ensureOrderConversation(order.id, order.buyerId, seller.userId);
+      await chatSystemService.postOrderStatusMessage(order.id, actorUserId, OrderStatus.CANCELLED, order.orderNumber);
+    } catch (err) {
+      logger.warn(`Order cancellation side effects failed for ${order.id}: ${(err as Error).message}`);
+    }
   }
 
   async setPaymentMethod(buyerId: string, orderId: string, method: OrderPaymentMethod) {
@@ -232,8 +239,15 @@ export class OrderService {
     if (order.paymentStatus === PaymentStatus.PAID) throw AppError.badRequest('Order is already paid');
     if (order.paymentStatus === PaymentStatus.REFUNDED) throw AppError.badRequest('Order has been refunded');
     if (order.status === OrderStatus.CANCELLED) throw AppError.badRequest('Order is cancelled');
-    if (method === OrderPaymentMethod.RAZORPAY && !isRazorpayConfigured()) {
-      throw AppError.badRequest('Online payment is not available');
+    if (
+      method === OrderPaymentMethod.RAZORPAY
+      && order.paymentMethod === OrderPaymentMethod.COD
+      && FULFILLMENT_STATUSES.includes(order.status)
+    ) {
+      throw AppError.badRequest('This order is already on its way as cash on delivery');
+    }
+    if (method === OrderPaymentMethod.RAZORPAY && !isOnlinePaymentAvailable(order)) {
+      throw AppError.badRequest('Online payment is not available for this order');
     }
     if (method === OrderPaymentMethod.COD && order.paymentMethod === OrderPaymentMethod.RAZORPAY) {
       try {

@@ -1,10 +1,11 @@
-import { BuyRequestStatus, ListingStatus, NotificationType, Order, OrderStatus, Prisma } from '@prisma/client';
+import { BuyRequestStatus, NotificationType, Order, OrderStatus, Pharmacy, Prisma, VerificationStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
 import { generateOrderNumber, generateRequestNumber, parsePagination } from '../../shared/utils/helpers';
-import { getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
+import { assertCanTrade, assertSameCountry, getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
 import { notificationService } from '../notification';
 import { chatSystemService } from '../chat/chatSystem.service';
+import { purchasableListingWhere } from '../listing/listing.availability';
 import { validateCartQuantity } from '../cart/cart.validation';
 import { logger } from '../../shared/utils/logger';
 import { BUY_REQUEST_SELLER_RESPONSE_MS } from './buyRequest.constants';
@@ -103,19 +104,23 @@ export class BuyRequestService {
   }
 
   async create(buyerId: string, sellerId: string, items: { listingId: string; quantity: number }[], note?: string) {
-    const buyerPharmacy = await prisma.pharmacy.findUnique({ where: { userId: buyerId } });
-    if (buyerPharmacy && buyerPharmacy.id === sellerId) {
+    const buyerPharmacy = await getPharmacyForUser(buyerId);
+    assertCanTrade(buyerPharmacy);
+    if (buyerPharmacy.id === sellerId) {
       throw AppError.badRequest('Cannot create buy request for your own pharmacy');
     }
+    const seller = await prisma.pharmacy.findUnique({ where: { id: sellerId } });
+    if (!seller) throw AppError.notFound('Seller not found');
+    assertSameCountry(buyerPharmacy, seller, 'buyer');
 
     const listings = await prisma.listing.findMany({
-      where: { id: { in: items.map((i) => i.listingId) }, pharmacyId: sellerId, status: ListingStatus.ACTIVE },
+      where: { id: { in: items.map((i) => i.listingId) }, pharmacyId: sellerId, ...purchasableListingWhere() },
       include: { medicine: true },
     });
 
     if (listings.length !== items.length) throw AppError.badRequest('One or more listings unavailable');
 
-    let totalAmount = 0;
+    let totalAmount = new Prisma.Decimal(0);
     const lineItems = items.map((item) => {
       const listing = listings.find((l) => l.id === item.listingId)!;
       const issue = validateCartQuantity(listing, item.quantity);
@@ -128,8 +133,8 @@ export class BuyRequestService {
           availableQty: issue.availableQty,
         });
       }
-      const subtotal = Number(listing.finalPrice) * item.quantity;
-      totalAmount += subtotal;
+      const subtotal = listing.finalPrice.mul(item.quantity);
+      totalAmount = totalAmount.add(subtotal);
       return { listingId: item.listingId, quantity: item.quantity, unitPrice: listing.finalPrice, subtotal, listing };
     });
 
@@ -137,7 +142,7 @@ export class BuyRequestService {
       const created = await tx.buyRequest.create({
         data: {
           requestNumber: generateRequestNumber(),
-          buyerId, sellerId, totalAmount, note,
+          buyerId, sellerId, totalAmount, currency: seller.currency, note,
           expiresAt: new Date(Date.now() + BUY_REQUEST_SELLER_RESPONSE_MS),
           items: { create: lineItems.map(({ listingId, quantity, unitPrice, subtotal }) => ({ listingId, quantity, unitPrice, subtotal })) },
         },
@@ -151,16 +156,13 @@ export class BuyRequestService {
       return created;
     });
 
-    const seller = await prisma.pharmacy.findUnique({ where: { id: sellerId } });
-    if (seller) {
-      await notificationService.create({
-        userId: seller.userId,
-        type: NotificationType.BUY_REQUEST,
-        title: 'New Buy Request',
-        body: `New buy request ${request.requestNumber}`,
-        data: { buyRequestId: request.id, role: 'seller' },
-      });
-    }
+    await notificationService.create({
+      userId: seller.userId,
+      type: NotificationType.BUY_REQUEST,
+      title: 'New Buy Request',
+      body: `New buy request ${request.requestNumber}`,
+      data: { buyRequestId: request.id, role: 'seller' },
+    });
 
     return request;
   }
@@ -185,10 +187,12 @@ export class BuyRequestService {
     }
 
     if (action === 'reject') {
-      const updated = await prisma.buyRequest.update({
-        where: { id: requestId },
+      const claimed = await prisma.buyRequest.updateMany({
+        where: { id: requestId, status: BuyRequestStatus.PENDING },
         data: { status: BuyRequestStatus.REJECTED, sellerNote, respondedAt: new Date() },
       });
+      if (claimed.count === 0) throw AppError.conflict('Buy request was already responded to');
+      const updated = await prisma.buyRequest.findUniqueOrThrow({ where: { id: requestId } });
       await notificationService.create({
         userId: buyRequest.buyerId,
         type: NotificationType.BUY_REQUEST,
@@ -200,17 +204,25 @@ export class BuyRequestService {
       return { buyRequest: updated };
     }
 
+    assertCanTrade(pharmacy);
+    await this.assertBuyerCanTrade(buyRequest.buyerId, pharmacy);
+
     for (const item of buyRequest.items) {
+      if (item.listing.expiryDate <= new Date()) {
+        throw AppError.badRequest(`${listingMedicineName(item)} is past its expiry date`);
+      }
       if (item.quantity > item.listing.availableQty) {
         throw AppError.badRequest(`Insufficient stock for ${listingMedicineName(item)}`);
       }
     }
 
     const request = await prisma.$transaction(async (tx) => {
-      const updatedRequest = await tx.buyRequest.update({
-        where: { id: requestId },
+      // Claim the request first so that a double tap cannot reserve stock twice.
+      const claimed = await tx.buyRequest.updateMany({
+        where: { id: requestId, status: BuyRequestStatus.PENDING },
         data: { status: BuyRequestStatus.ACCEPTED, sellerNote, respondedAt: new Date() },
       });
+      if (claimed.count === 0) throw AppError.conflict('Buy request was already responded to');
 
       for (const item of buyRequest.items) {
         const updated = await tx.listing.updateMany({
@@ -222,7 +234,7 @@ export class BuyRequestService {
         }
       }
 
-      return updatedRequest;
+      return tx.buyRequest.findUniqueOrThrow({ where: { id: requestId } });
     });
 
     let order: Order & { items: Prisma.OrderItemGetPayload<object>[] };
@@ -234,6 +246,7 @@ export class BuyRequestService {
           buyerId: buyRequest.buyerId,
           sellerId: buyRequest.sellerId,
           totalAmount: buyRequest.totalAmount,
+          currency: buyRequest.currency ?? pharmacy.currency,
           status: OrderStatus.CONFIRMED,
           items: {
             create: buyRequest.items.map((item) => ({
@@ -257,6 +270,15 @@ export class BuyRequestService {
     await this.runAcceptSideEffects(buyRequest, requestId, sellerUserId, order);
 
     return { buyRequest: request, order };
+  }
+
+  /** The buyer may have been suspended, or have sent the request before verification was required. */
+  private async assertBuyerCanTrade(buyerId: string, seller: Pharmacy) {
+    const pharmacy = await prisma.pharmacy.findUnique({ where: { userId: buyerId } });
+    if (pharmacy?.verificationStatus !== VerificationStatus.APPROVED || !pharmacy.isActive) {
+      throw AppError.badRequest('This buyer is not a verified pharmacy, so the request cannot be accepted');
+    }
+    assertSameCountry(pharmacy, seller, 'seller');
   }
 
   async resend(buyerId: string, requestId: string) {

@@ -2,8 +2,6 @@ import { BannerActionType, Pharmacy, VerificationStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
 
-const DEFAULT_TARGET_COUNTRY = 'Bangladesh';
-
 export type RadiusCenter = {
   targetLatitude: number;
   targetLongitude: number;
@@ -29,7 +27,8 @@ function radiusCenterFromPharmacyCoords(pharmacy: Pick<Pharmacy, 'latitude' | 'l
     targetLongitude: pharmacy.longitude,
     targetCity: pharmacy.city,
     targetState: pharmacy.district,
-    targetCountry: DEFAULT_TARGET_COUNTRY,
+    // Radius targeting uses coordinates only; pharmacies do not store a country.
+    targetCountry: null,
   };
 }
 

@@ -15,7 +15,7 @@ export function SellerAnalyticsPage() {
     <div>
       <TopBar title="Analytics" showBack />
       <div className="p-4 grid grid-cols-2 gap-3">
-        <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">Sales (30d)</p><p className="text-lg font-bold tabular-nums">{formatPrice(data?.todaySales ?? 0)}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">Sales (30d)</p><p className="text-lg font-bold tabular-nums">{formatPrice(data?.todaySales ?? 0, data?.currency)}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">Orders (30d)</p><p className="text-lg font-bold">{data?.orderCount ?? 0}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">Active Listings</p><p className="text-lg font-bold">{data?.activeListings ?? 0}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">Pending Requests</p><p className="text-lg font-bold">{data?.pendingBuyRequests ?? 0}</p></CardContent></Card>
@@ -31,7 +31,7 @@ export function SellerAnalyticsPage() {
               <Link key={o.id} to={`/seller/orders/${o.id}`} className="block p-3 rounded-[var(--radius-md)] border border-border-subtle">
                 <div className="flex justify-between text-sm">
                   <span className="font-medium">{o.orderNumber}</span>
-                  <span>{formatPrice(o.totalAmount)}</span>
+                  <span>{formatPrice(o.totalAmount, o.currency)}</span>
                 </div>
               </Link>
             ))}

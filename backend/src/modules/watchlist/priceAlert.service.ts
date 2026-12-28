@@ -1,6 +1,9 @@
 import { ListingStatus, NotificationType } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
+import { env } from '../../config/env';
+import { formatMoney } from '../../shared/utils/helpers';
+import { purchasableListingWhere } from '../listing/listing.availability';
 import { notificationService } from '../notification';
 
 export class PriceAlertService {
@@ -58,7 +61,7 @@ export class PriceAlertService {
         listing: {
           select: {
             id: true, finalPrice: true, availableQty: true, moq: true,
-            pharmacy: { select: { id: true, name: true } },
+            pharmacy: { select: { id: true, name: true, currency: true } },
           },
         },
       },
@@ -71,14 +74,16 @@ export class PriceAlertService {
     return prisma.triggeredAlert.update({ where: { id }, data: { isDismissed: true } });
   }
 
+  /** Development aid only: a made-up alert must never reach a real user. */
   async simulate(userId: string, medicineId: string, listingPrice: number) {
+    if (env.NODE_ENV === 'production') throw AppError.notFound('Route not found');
     const alert = await prisma.priceAlert.findUnique({
       where: { userId_medicineId: { userId, medicineId } },
     });
     if (!alert) throw AppError.badRequest('Set a price alert for this medicine first');
 
     const listing = await prisma.listing.findFirst({
-      where: { medicineId, status: ListingStatus.ACTIVE },
+      where: { medicineId, ...purchasableListingWhere() },
       orderBy: { finalPrice: 'asc' },
     });
 
@@ -99,15 +104,21 @@ export class PriceAlertService {
     });
   }
 
-  async evaluateListing(listing: { id: string; medicineId: string; finalPrice: unknown; status: ListingStatus }) {
+  async evaluateListing(listing: { id: string; pharmacyId: string; medicineId: string; finalPrice: unknown; status: ListingStatus }) {
     if (listing.status !== ListingStatus.ACTIVE) return;
 
     const price = Number(listing.finalPrice);
+    const seller = await prisma.pharmacy.findUniqueOrThrow({
+      where: { id: listing.pharmacyId },
+      select: { country: true, currency: true },
+    });
     const alerts = await prisma.priceAlert.findMany({
       where: {
         medicineId: listing.medicineId,
         isEnabled: true,
         maxPrice: { gte: price },
+        // A price in another country is in another currency and cannot be ordered.
+        user: { OR: [{ pharmacy: null }, { pharmacy: { country: null } }, { pharmacy: { country: seller.country } }] },
       },
       include: { medicine: true, user: true },
     });
@@ -137,8 +148,10 @@ export class PriceAlertService {
         userId: alert.userId,
         type: NotificationType.SYSTEM,
         title: 'Price Alert',
-        body: `${alert.medicine.name} is now ৳${price.toFixed(2)} (your max: ৳${Number(alert.maxPrice).toFixed(2)})`,
+        body: `${alert.medicine.name} is now ${formatMoney(price, seller.currency)} (your max: ${formatMoney(Number(alert.maxPrice), seller.currency)})`,
         data: { medicineId: listing.medicineId, listingId: listing.id },
+        // The user set this alert, so it is not a promotion.
+        forcePush: true,
       });
     }
   }

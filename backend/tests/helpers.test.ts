@@ -10,11 +10,11 @@ describe('helpers', () => {
 
   it('generateOrderNumber has correct format', () => {
     const num = generateOrderNumber();
-    expect(num).toMatch(/^ORD-\d{4}-\d{6}$/);
+    expect(num).toMatch(/^ORD-\d{4}-[2-9A-HJ-NP-Z]{8}$/);
   });
 
   it('generateRequestNumber has correct format', () => {
     const num = generateRequestNumber();
-    expect(num).toMatch(/^BR-\d{4}-\d{6}$/);
+    expect(num).toMatch(/^BR-\d{4}-[2-9A-HJ-NP-Z]{8}$/);
   });
 });

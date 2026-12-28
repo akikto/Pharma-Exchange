@@ -46,6 +46,7 @@ const AdminBannersPage = lazy(() => import('@/features/admin/admin-banners-page'
 const AdminSellersPage = lazy(() => import('@/features/admin/admin-sellers-page').then(m => ({ default: m.AdminSellersPage })));
 const AdminNotificationsPage = lazy(() => import('@/features/admin/admin-notifications-page').then(m => ({ default: m.AdminNotificationsPage })));
 const PrivacyPolicyPage = lazy(() => import('@/features/legal/privacy-policy-page').then(m => ({ default: m.PrivacyPolicyPage })));
+const DeleteAccountPage = lazy(() => import('@/features/profile/delete-account-page').then(m => ({ default: m.DeleteAccountPage })));
 const TermsAndConditionsPage = lazy(() => import('@/features/legal/terms-and-conditions-page').then(m => ({ default: m.TermsAndConditionsPage })));
 
 function PageLoader() {
@@ -92,6 +93,7 @@ export function AppRouter() {
           <Route path="/otp" element={<Navigate to="/login" replace />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/terms-and-conditions" element={<TermsAndConditionsPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
           <Route path="/terms" element={<Navigate to="/terms-and-conditions" replace />} />
           <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
 

@@ -24,8 +24,10 @@ describe('POST /api/v1/medicines/catalog', () => {
     if (!dbAvailable) return;
 
     const seller = await prisma.user.findUnique({ where: { email: 'seller@pharmex.bd' } });
-    const buyer = await prisma.user.findUnique({ where: { email: 'buyer@pharmex.bd' } });
-    if (!seller || !buyer) return;
+    if (!seller) return;
+    const buyer = await prisma.user.create({
+      data: { email: `no-pharmacy-${Date.now()}@example.com`, firstName: 'No', lastName: 'Pharmacy' },
+    });
 
     sellerToken = signAccessToken({ userId: seller.id, role: seller.role });
     buyerToken = signAccessToken({ userId: buyer.id, role: buyer.role });

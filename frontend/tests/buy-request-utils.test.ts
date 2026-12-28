@@ -7,8 +7,8 @@ import {
 } from '@/lib/buy-request-utils';
 
 describe('buy-request-utils', () => {
-  const past = '2026-08-20T00:00:00.000Z';
-  const future = '2026-08-30T00:00:00.000Z';
+  const past = new Date(Date.now() - 86_400_000).toISOString();
+  const future = new Date(Date.now() + 86_400_000).toISOString();
 
   it('treats pending past expiresAt as expired', () => {
     expect(isBuyRequestExpired({ status: 'PENDING', expiresAt: past })).toBe(true);

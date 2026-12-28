@@ -17,11 +17,12 @@ import { formatPrice } from '@/lib/utils';
 interface RefundPaymentButtonProps {
   orderId: string;
   orderTotal: number;
+  currency?: string | null;
   onSuccess?: () => void;
   className?: string;
 }
 
-export function RefundPaymentButton({ orderId, orderTotal, onSuccess, className }: RefundPaymentButtonProps) {
+export function RefundPaymentButton({ orderId, orderTotal, currency, onSuccess, className }: RefundPaymentButtonProps) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -62,7 +63,7 @@ export function RefundPaymentButton({ orderId, orderTotal, onSuccess, className 
           <DialogHeader>
             <DialogTitle>{t('payments.refundTitle')}</DialogTitle>
             <DialogDescription>
-              {t('payments.refundDesc', { amount: formatPrice(orderTotal) })}
+              {t('payments.refundDesc', { amount: formatPrice(orderTotal, currency) })}
             </DialogDescription>
           </DialogHeader>
           <Input

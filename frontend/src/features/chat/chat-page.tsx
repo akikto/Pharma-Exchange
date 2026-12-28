@@ -10,12 +10,15 @@ import { ListSkeleton } from '@/components/ui/skeleton';
 import { ChatHeader } from '@/components/chat/chat-header';
 import { ChatContextFilterBar } from '@/components/chat/chat-context-filter';
 import { apiClient } from '@/lib/api';
-import { useChatSocket, useChatListSocket, appendUniqueMessage } from '@/hooks/use-chat';
+import { useChatSocket, useChatListSocket, appendUniqueMessage, mergeMessages } from '@/hooks/use-chat';
+import { getSocket } from '@/lib/socket';
 import { useConversations, useConversation } from '@/hooks/use-chat-api';
 import type { ChatContextFilter } from '@/lib/chat-utils';
 import type { Message } from '@/types';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
+
+const CHAT_POLL_MS = 5_000;
 
 export function ChatListPage() {
   const { t } = useTranslation();
@@ -70,6 +73,8 @@ export function ChatPage() {
     queryKey: ['messages', id],
     queryFn: () => apiClient.get<{ data: Message[] }>(`/chat/conversations/${id}/messages`),
     enabled: !!id,
+    // Sockets deliver instantly where they exist; polling covers serverless hosting.
+    refetchInterval: () => (getSocket().connected ? false : CHAT_POLL_MS),
   });
 
   const refreshMessages = useCallback(() => {
@@ -77,8 +82,10 @@ export function ChatPage() {
     qc.invalidateQueries({ queryKey: ['conversation', id] });
   }, [qc, id]);
 
+  useEffect(() => { setMessages([]); }, [id]);
+
   useEffect(() => {
-    if (initialMessages?.data) setMessages(initialMessages.data);
+    if (initialMessages?.data) setMessages((prev) => mergeMessages(prev, initialMessages.data));
   }, [initialMessages]);
 
   useChatSocket(id, (msg) => {

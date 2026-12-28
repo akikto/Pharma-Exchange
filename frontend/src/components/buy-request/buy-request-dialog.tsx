@@ -17,6 +17,10 @@ import { useToast } from '@/hooks/use-toast';
 import { apiClient } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
 import { debugListingAction, warnInvalidListing } from '@/lib/listing-debug';
+import { PurchaseVerificationNotice } from '@/components/buy-request/purchase-verification-notice';
+import { SetCountryNotice } from '@/components/pharmacy/set-country-notice';
+import { canBuyMedicine, isApprovedSeller } from '@/lib/auth-utils';
+import { useAuthStore } from '@/stores/auth-store';
 import type { BuyRequestModalContext } from '@/stores/shell-store';
 
 interface BuyRequestDialogProps {
@@ -30,6 +34,8 @@ export function BuyRequestDialog({ open, onClose, context, onSuccess }: BuyReque
   const { t } = useTranslation();
   const addToCart = useAddToCart();
   const { toast } = useToast();
+  const canBuy = useAuthStore((s) => canBuyMedicine(s.user));
+  const verified = useAuthStore((s) => isApprovedSeller(s.user));
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
@@ -112,17 +118,19 @@ export function BuyRequestDialog({ open, onClose, context, onSuccess }: BuyReque
               </button>
             </div>
           </div>
-          <p className="text-sm font-medium tabular-nums">{t('buyRequest.total', { amount: formatPrice(total) })}</p>
+          <p className="text-sm font-medium tabular-nums">{t('buyRequest.total', { amount: formatPrice(total, context.currency) })}</p>
           <div className="space-y-2">
             <Label htmlFor="br-dialog-note">{t('cart.note')}</Label>
             <Input id="br-dialog-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('cart.notePlaceholder')} />
           </div>
         </div>
+        {!verified && <PurchaseVerificationNotice onNavigate={resetAndClose} />}
+        <SetCountryNotice />
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="secondary" onClick={handleAddToCart} loading={addToCart.isAddingToCart(context.listingId)}>
             {t('listing.addToCart')}
           </Button>
-          <Button onClick={handleSubmit} loading={loading}>
+          <Button onClick={handleSubmit} loading={loading} disabled={!canBuy}>
             {t('buyRequest.submit')}
           </Button>
         </DialogFooter>

@@ -3,7 +3,6 @@ import {
   isLowStock,
   calculateSavings,
   formatSavingsPercent,
-  generatePriceTrend,
   normalizePhoneToE164,
   formatPhoneHref,
   formatWhatsAppHref,
@@ -19,12 +18,6 @@ describe('offer-utils', () => {
   it('calculates savings vs best price', () => {
     expect(calculateSavings(120, 100)).toBe(20);
     expect(formatSavingsPercent(120, 100)).toBe(17);
-  });
-
-  it('generates 30-day price trend', () => {
-    const trend = generatePriceTrend('med-1', 100);
-    expect(trend).toHaveLength(30);
-    expect(trend[trend.length - 1]!.price).toBe(100);
   });
 
   it('formats phone and WhatsApp links for India', () => {
@@ -45,6 +38,9 @@ describe('offer-utils', () => {
 
     expect(formatPhoneHref('+8801700000001')).toBe('tel:+8801700000001');
     expect(formatPhoneHref('+14155552671')).toBe('tel:+14155552671');
+
+    expect(formatPhoneHref('01712345678')).toBe('tel:01712345678');
+    expect(formatWhatsAppHref('01712345678')).toBeNull();
 
     expect(formatPhoneHref(null)).toBeNull();
     expect(formatPhoneHref(undefined)).toBeNull();

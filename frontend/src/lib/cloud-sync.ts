@@ -47,17 +47,17 @@ export async function prefetchCloudData(
       }),
       queryClient.prefetchQuery({
         queryKey: ['orders', 'buyer', undefined],
-        queryFn: () => apiClient.get<PaginatedResponse<Order>>('/orders?role=buyer'),
+        queryFn: () => apiClient.get<PaginatedResponse<Order>>('/orders?role=buyer&limit=100'),
         staleTime: QUERY_STALE_TIMES.orders,
       }),
       queryClient.prefetchQuery({
         queryKey: ['buy-requests', 'buyer'],
-        queryFn: () => apiClient.get<PaginatedResponse<BuyRequest>>('/buy-requests?role=buyer'),
+        queryFn: () => apiClient.get<PaginatedResponse<BuyRequest>>('/buy-requests?role=buyer&limit=100'),
         staleTime: QUERY_STALE_TIMES.buyRequests,
       }),
       queryClient.prefetchQuery({
         queryKey: ['notifications'],
-        queryFn: () => apiClient.get<{ data: Notification[]; unreadCount: number }>('/notifications'),
+        queryFn: () => apiClient.get<{ data: Notification[]; unreadCount: number }>('/notifications?limit=100'),
         staleTime: QUERY_STALE_TIMES.notifications,
       }),
     );

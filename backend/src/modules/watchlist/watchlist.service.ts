@@ -1,29 +1,31 @@
-import { ListingStatus, NotificationType, PriceTrend } from '@prisma/client';
+import { PriceTrend } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
+import { purchasableListingWhere } from '../listing/listing.availability';
+import { getRecentAveragePrices } from '../medicine/medicine.price-history';
 
-export function computePriceTrend(medicineId: string, bestPrice: number | null): PriceTrend {
-  if (bestPrice == null) return PriceTrend.STABLE;
-  const seed = medicineId.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  const offset = (seed % 10) - 5;
-  const adjusted = bestPrice + offset;
-  if (adjusted < bestPrice) return PriceTrend.DOWN;
-  if (adjusted > bestPrice) return PriceTrend.UP;
+/** Difference from recent sale prices that counts as a real move, not noise. */
+const TREND_THRESHOLD = 0.02;
+
+/** Compare the best current offer with the average price actually paid recently. */
+export function computePriceTrend(bestPrice: number | null, recentAverage: number | null): PriceTrend {
+  if (bestPrice == null || !recentAverage) return PriceTrend.STABLE;
+  const change = (bestPrice - recentAverage) / recentAverage;
+  if (change > TREND_THRESHOLD) return PriceTrend.UP;
+  if (change < -TREND_THRESHOLD) return PriceTrend.DOWN;
   return PriceTrend.STABLE;
 }
 
-async function getBestOffer(medicineId: string) {
+async function getBestOffer(medicineId: string, country: string | null) {
   const listings = await prisma.listing.findMany({
     where: {
       medicineId,
-      status: ListingStatus.ACTIVE,
-      availableQty: { gt: 0 },
-      pharmacy: { isActive: true, verificationStatus: 'APPROVED' },
+      ...purchasableListingWhere({ country }),
     },
     orderBy: { finalPrice: 'asc' },
     take: 1,
     include: {
-      pharmacy: { select: { id: true, name: true, city: true } },
+      pharmacy: { select: { id: true, name: true, city: true, currency: true } },
     },
   });
   if (!listings.length) return null;
@@ -31,9 +33,7 @@ async function getBestOffer(medicineId: string) {
   const sellerCount = await prisma.listing.count({
     where: {
       medicineId,
-      status: ListingStatus.ACTIVE,
-      availableQty: { gt: 0 },
-      pharmacy: { isActive: true, verificationStatus: 'APPROVED' },
+      ...purchasableListingWhere({ country }),
     },
   });
   return {
@@ -59,8 +59,10 @@ export class WatchlistService {
       },
     });
 
+    const viewer = await prisma.pharmacy.findUnique({ where: { userId }, select: { country: true, currency: true } });
+    const recentAverages = await getRecentAveragePrices(items.map((item) => item.medicineId), viewer?.currency ?? null);
     const enriched = await Promise.all(items.map(async (item) => {
-      const offer = await getBestOffer(item.medicineId);
+      const offer = await getBestOffer(item.medicineId, viewer?.country ?? null);
       const bestPrice = offer?.bestPrice ?? null;
       return {
         ...item,
@@ -68,7 +70,7 @@ export class WatchlistService {
         sellerCount: offer?.sellerCount ?? 0,
         bestListingId: offer?.bestListingId ?? null,
         bestPharmacy: offer?.bestPharmacy ?? null,
-        priceTrend: computePriceTrend(item.medicineId, bestPrice),
+        priceTrend: computePriceTrend(bestPrice, recentAverages.get(item.medicineId) ?? null),
       };
     }));
 

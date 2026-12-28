@@ -1,5 +1,7 @@
+import { VerificationStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
+import { assertSameCountry } from '../../shared/middleware/pharmacy.middleware';
 import { collectCartIssues, validateCartQuantity } from './cart.validation';
 
 export class CartService {
@@ -10,7 +12,7 @@ export class CartService {
         listing: {
           include: {
             medicine: { select: { id: true, name: true, company: true, packSize: true } },
-            pharmacy: { select: { id: true, name: true, city: true, userId: true } },
+            pharmacy: { select: { id: true, name: true, city: true, userId: true, country: true, currency: true } },
           },
         },
       },
@@ -33,14 +35,22 @@ export class CartService {
   async addItem(userId: string, listingId: string, quantity: number) {
     const listing = await prisma.listing.findUnique({
       where: { id: listingId },
-      include: { medicine: { select: { name: true } } },
+      include: {
+        medicine: { select: { name: true } },
+        pharmacy: { select: { isActive: true, verificationStatus: true, country: true } },
+      },
     });
-    if (!listing) throw AppError.notFound('Listing not available');
+    if (
+      !listing
+      || !listing.pharmacy.isActive
+      || listing.pharmacy.verificationStatus !== VerificationStatus.APPROVED
+    ) throw AppError.notFound('Listing not available');
 
     const buyerPharmacy = await prisma.pharmacy.findUnique({ where: { userId } });
     if (buyerPharmacy && listing.pharmacyId === buyerPharmacy.id) {
       throw AppError.badRequest('Cannot add your own listings to cart', { code: 'SELF_PURCHASE' });
     }
+    if (buyerPharmacy?.country) assertSameCountry(buyerPharmacy, listing.pharmacy, 'buyer');
 
     const issue = validateCartQuantity(listing, quantity);
     if (issue) {

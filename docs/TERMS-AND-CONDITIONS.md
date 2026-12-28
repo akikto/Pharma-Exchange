@@ -5,8 +5,8 @@
 > `frontend/src/features/legal/terms-and-conditions-page.tsx` at
 > **`/terms-and-conditions`**. Both must be updated together.
 
-**Effective date:** 2026-01-15
-**Last reviewed:** 2026-01-15
+**Effective date:** 2026-12-28
+**Last reviewed:** 2026-12-28
 
 ---
 
@@ -19,9 +19,9 @@ the Platform.
 
 ## 2. What Pharma-Exchange is
 
-Pharma-Exchange is a business-to-business medicine marketplace operating
-in Bangladesh. We connect verified pharmacy sellers with buyers (retail
-pharmacies, clinics, distributors). We are a **facilitator** only — we do
+Pharma-Exchange is a business-to-business medicine marketplace open to
+verified pharmacies in any country where this trade is lawful. It connects
+pharmacy sellers with pharmacy buyers. We are a **facilitator** only — we do
 not manufacture, store, dispense, or physically deliver medicines. Every
 trade happens between a buyer and a seller.
 
@@ -29,7 +29,7 @@ trade happens between a buyer and a seller.
 
 - You must be at least 18 years old.
 - You must have legal authority to bind the pharmacy business you represent.
-- Sellers must possess valid Trade and Drug licences and complete verification before listing.
+- Buyers and sellers must each hold the licences their country requires and must complete our verification process before trading.
 
 ## 4. Marketplace usage
 
@@ -38,7 +38,7 @@ You agree to use the Platform only for lawful commerce and to:
 - Provide accurate, current, and complete information.
 - Keep your login credentials confidential.
 - Notify us immediately of any unauthorised use of your account.
-- Comply with all applicable pharmacy, tax, and export regulations.
+- Comply with the pharmacy, tax, import, and export laws of your country and of your trading partner's country.
 
 ## 5. Buyer responsibilities
 
@@ -59,7 +59,8 @@ You agree to use the Platform only for lawful commerce and to:
 
 ## 7. Medicine listing rules
 
-- **Prohibited items:** narcotics, psychotropics under special licence, medicines under DGDA recall, veterinary products unless flagged, cosmetics or nutraceuticals marketed as prescription medicines.
+- **Cross-border trade:** you can trade only with pharmacies in your own country. The Platform does not support import or export.
+- **Prohibited items:** narcotics, psychotropics under special licence, medicines recalled by a national medicines regulator, veterinary products unless flagged, cosmetics or nutraceuticals marketed as prescription medicines.
 - **Expiry:** listings must have at least 90 days of shelf life at the time of listing unless clearly marked as “short-dated” with a mandatory discount.
 - **Photos:** genuine, unmodified photos of the actual stock. No stock imagery, no manufacturer marketing materials without permission.
 - **Pricing:** MRP must not exceed the manufacturer's printed price. Discounts must be calculated against the MRP.
@@ -68,7 +69,7 @@ You agree to use the Platform only for lawful commerce and to:
 
 - Payments are processed by **Razorpay**. By checking out you also accept Razorpay's terms.
 - Orders move to *CONFIRMED* only after Razorpay confirms capture. No physical dispatch may occur until the order is confirmed.
-- Prices are in the currency shown at checkout (INR by default; configurable per market). FX conversion is at your card issuer's rates.
+- Prices are in the currency of the seller's country, shown with each price. Online payment is offered only where the payment provider settles that currency; other orders are paid on delivery.
 - The Platform charges the fees stated in the seller onboarding agreement, deducted from settlements.
 
 ## 9. Refund policy
@@ -118,7 +119,7 @@ uninterrupted, or that all listings are error-free.
 
 Pharma-Exchange's aggregate liability for any claim arising out of or
 related to the Platform is limited to the greater of (a) fees you paid to
-us in the 12 months preceding the claim or (b) BDT 25 000. We are not
+us in the 12 months preceding the claim or (b) the value of the order the claim relates to. We are not
 liable for indirect, incidental, consequential, or exemplary damages.
 
 ## 16. Indemnity
@@ -129,10 +130,10 @@ breach of these Terms or your violation of any law.
 
 ## 17. Governing law and dispute resolution
 
-These Terms are governed by the laws of the People's Republic of
-Bangladesh. Disputes go to arbitration in Dhaka in English under the
-Arbitration Act 2001. The courts of Dhaka have exclusive jurisdiction over
-matters that cannot be arbitrated.
+These Terms are governed by the laws of the country where the operator of
+Pharma-Exchange is established. This does not remove any protection that the
+mandatory laws of your own country give you. Please contact us first: we try
+to settle every dispute amicably before it goes to the competent courts.
 
 ## 18. Changes
 
