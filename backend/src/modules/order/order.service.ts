@@ -1,13 +1,12 @@
 import { NotificationType, OrderPaymentMethod, OrderStatus, PaymentStatus } from '@prisma/client';
 import prisma from '../../config/database';
-import { isRazorpayConfigured } from '../../config/env';
 import { AppError } from '../../shared/errors/AppError';
 import { getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
 import { notificationService } from '../notification';
 import { chatSystemService } from '../chat/chatSystem.service';
 import { paymentsService } from '../payments/payments.service';
 import { logger } from '../../shared/utils/logger';
-import { orderRequiresOnlinePaymentBeforeFulfillment } from './order.payment-method';
+import { isOnlinePaymentAvailable, orderRequiresOnlinePaymentBeforeFulfillment } from './order.payment-method';
 
 const SELLER_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
   [OrderStatus.CONFIRMED]: [OrderStatus.PACKED, OrderStatus.CANCELLED],
@@ -247,8 +246,8 @@ export class OrderService {
     ) {
       throw AppError.badRequest('This order is already on its way as cash on delivery');
     }
-    if (method === OrderPaymentMethod.RAZORPAY && !isRazorpayConfigured()) {
-      throw AppError.badRequest('Online payment is not available');
+    if (method === OrderPaymentMethod.RAZORPAY && !isOnlinePaymentAvailable(order)) {
+      throw AppError.badRequest('Online payment is not available for this order');
     }
     if (method === OrderPaymentMethod.COD && order.paymentMethod === OrderPaymentMethod.RAZORPAY) {
       try {

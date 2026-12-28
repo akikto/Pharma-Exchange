@@ -184,6 +184,17 @@ export function SettingsPage() {
             </Link>
           </div>
         </div>
+        <div className="space-y-2">
+          <h2 className="text-sm font-medium">{t('profile.account')}</h2>
+          <Link
+            to="/delete-account"
+            data-testid="settings-delete-account"
+            className="flex items-center justify-between rounded-[var(--radius-md)] border border-danger/40 p-3 text-sm text-danger hover:bg-danger/5"
+          >
+            <span>{t('deleteAccount.title')}</span>
+            <span aria-hidden>→</span>
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -60,7 +60,7 @@ async function main() {
 
   const pharmacy = await prisma.pharmacy.upsert({
     where: { userId: seller.id },
-    update: { description: 'Trusted wholesale supplier in Dhanmondi with cold-chain storage.' },
+    update: { country: 'BD', currency: 'BDT', description: 'Trusted wholesale supplier in Dhanmondi with cold-chain storage.' },
     create: {
       userId: seller.id,
       name: 'City Pharmacy',
@@ -69,6 +69,8 @@ async function main() {
       city: 'Dhaka',
       district: 'Dhaka',
       postalCode: '1205',
+      country: 'BD',
+      currency: 'BDT',
       latitude: 23.7461,
       longitude: 90.3742,
       description: 'Trusted wholesale supplier in Dhanmondi with cold-chain storage.',
@@ -92,7 +94,7 @@ async function main() {
 
   await prisma.pharmacy.upsert({
     where: { userId: buyer.id },
-    update: {},
+    update: { country: 'BD', currency: 'BDT' },
     create: {
       userId: buyer.id,
       name: 'Rahim Medical Hall',
@@ -101,6 +103,8 @@ async function main() {
       city: 'Dhaka',
       district: 'Dhaka',
       postalCode: '1215',
+      country: 'BD',
+      currency: 'BDT',
       latitude: 23.7561,
       longitude: 90.3872,
       verificationStatus: VerificationStatus.APPROVED,
@@ -109,7 +113,7 @@ async function main() {
 
   const pharmacy2 = await prisma.pharmacy.upsert({
     where: { userId: seller2.id },
-    update: { description: 'Green Care Pharmacy — fast delivery across Chattogram metro.' },
+    update: { country: 'BD', currency: 'BDT', description: 'Green Care Pharmacy — fast delivery across Chattogram metro.' },
     create: {
       userId: seller2.id,
       name: 'Green Care Pharmacy',
@@ -118,6 +122,8 @@ async function main() {
       city: 'Chattogram',
       district: 'Chattogram',
       postalCode: '4100',
+      country: 'BD',
+      currency: 'BDT',
       latitude: 22.3569,
       longitude: 91.7832,
       description: 'Green Care Pharmacy — fast delivery across Chattogram metro.',
@@ -141,7 +147,7 @@ async function main() {
 
   const pharmacy3 = await prisma.pharmacy.upsert({
     where: { userId: seller3.id },
-    update: { description: 'MediPlus Sylhet — bulk analgesics and syrups for upcountry buyers.' },
+    update: { country: 'BD', currency: 'BDT', description: 'MediPlus Sylhet — bulk analgesics and syrups for upcountry buyers.' },
     create: {
       userId: seller3.id,
       name: 'MediPlus Sylhet',
@@ -150,6 +156,8 @@ async function main() {
       city: 'Sylhet',
       district: 'Sylhet',
       postalCode: '3100',
+      country: 'BD',
+      currency: 'BDT',
       latitude: 24.8949,
       longitude: 91.8687,
       description: 'MediPlus Sylhet — bulk analgesics and syrups for upcountry buyers.',
@@ -289,6 +297,7 @@ async function main() {
       status: OrderStatus.CONFIRMED,
       paymentStatus: PaymentStatus.PENDING,
       totalAmount: subtotal,
+      currency: 'BDT',
       items: {
         create: {
           listingId: demoListingId,
@@ -314,6 +323,7 @@ async function main() {
       status: OrderStatus.CONFIRMED,
       paymentStatus: PaymentStatus.PAID,
       totalAmount: subtotal,
+      currency: 'BDT',
       items: {
         create: {
           listingId: demoListingId,
@@ -338,7 +348,7 @@ async function main() {
       providerOrderId: 'order_seed_demo_paid',
       providerPaymentId: 'pay_seed_demo_paid',
       amount: subtotal,
-      currency: 'INR',
+      currency: 'BDT',
       status: PaymentAttemptStatus.CAPTURED,
       receipt: 'rcpt_seed_demo_paid',
       capturedAt: new Date(),

@@ -58,6 +58,8 @@ async function makeSeller(overrides: Record<string, unknown> = {}) {
       address: '1 Test Road',
       city: 'Kolkata',
       district: 'Kolkata',
+      country: 'IN',
+      currency: 'INR',
       verificationStatus: 'APPROVED',
       ...overrides,
     },
@@ -94,6 +96,7 @@ async function makeOrder(buyerId: string, sellerId: string, listingId: string, o
       sellerId,
       status: 'CONFIRMED',
       totalAmount: 500,
+      currency: 'INR',
       items: { create: { listingId, medicineName: 'Audit Med', batchNumber: 'B1', quantity: 5, unitPrice: 100, subtotal: 500 } },
       ...overrides,
     },
@@ -487,14 +490,14 @@ describe('files and verification', () => {
 
   it('lets a rejected pharmacy correct its details and apply again', async () => {
     const seller = await makeSeller({ verificationStatus: 'REJECTED', rejectionReason: 'Blurry license' });
-    const res = await request(app).post('/api/v1/pharmacies/register').set(bearer(seller.token)).send({
+    const res = await request(app).post('/api/v1/pharmacies/register').set(bearer(seller.token)).send({ country: 'IN',
       name: 'Corrected Name', licenseNumber: seller.pharmacy.licenseNumber, address: '2 New Road', city: 'Kolkata', district: 'Kolkata',
     });
     expect(res.status).toBe(200);
     expect(res.body.verificationStatus).toBe('PENDING');
     expect(res.body.rejectionReason).toBeNull();
     const approved = await makeSeller();
-    const again = await request(app).post('/api/v1/pharmacies/register').set(bearer(approved.token)).send({
+    const again = await request(app).post('/api/v1/pharmacies/register').set(bearer(approved.token)).send({ country: 'IN',
       name: 'Hijack', licenseNumber: `LIC-${uid()}`, address: '2 New Road', city: 'Kolkata', district: 'Kolkata',
     });
     expect(again.status).toBe(409);
@@ -531,7 +534,7 @@ describe('robustness', () => {
     const order = await makeOrder(buyer.user.id, seller.pharmacy.id, listing.id, { status: 'DELIVERED' });
     await prisma.orderItem.updateMany({ where: { orderId: order.id }, data: { unitPrice: 130 } });
     expect((await watch()).body.data[0].priceTrend).toBe('DOWN');
-    const history = await request(app).get(`/api/v1/medicines/${listing.medicineId}/price-history`);
+    const history = await request(app).get(`/api/v1/medicines/${listing.medicineId}/price-history?currency=INR`);
     expect(history.status).toBe(200);
     expect(history.body.data).toHaveLength(1);
     expect(history.body.data[0].averagePrice).toBe(130);

@@ -76,7 +76,7 @@ export function BuyRequestsTabPanel() {
                 {role === 'seller'
                   ? `${req.buyer?.firstName} ${req.buyer?.lastName}`
                   : req.seller?.name}{' '}
-                · {formatPrice(req.totalAmount)}
+                · {formatPrice(req.totalAmount, req.currency)}
               </p>
               <p className="text-xs text-text-disabled">{new Date(req.createdAt).toLocaleDateString()}</p>
             </Link>

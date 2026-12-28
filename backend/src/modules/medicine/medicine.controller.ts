@@ -28,7 +28,8 @@ export class MedicineController {
 
   async getPriceHistory(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      res.json({ data: await getPriceHistory(req.params.id as string), days: PRICE_HISTORY_DAYS });
+      const currency = typeof req.query.currency === 'string' ? req.query.currency : null;
+      res.json({ data: await getPriceHistory(req.params.id as string, currency), days: PRICE_HISTORY_DAYS });
     } catch (err) { next(err); }
   }
 

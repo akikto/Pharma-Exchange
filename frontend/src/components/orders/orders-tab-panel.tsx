@@ -82,7 +82,7 @@ export function OrdersTabPanel() {
           <Card><CardContent className="p-3"><p className="text-[10px] text-text-secondary">{t('orders.statsActive')}</p><p className="text-lg font-bold tabular-nums">{stats.active}</p></CardContent></Card>
           <Card><CardContent className="p-3"><p className="text-[10px] text-text-secondary">{t('orders.statsDelivered')}</p><p className="text-lg font-bold tabular-nums">{stats.delivered}</p></CardContent></Card>
           <Card><CardContent className="p-3"><p className="text-[10px] text-text-secondary">{t('orders.statsTotal')}</p><p className="text-lg font-bold tabular-nums">{stats.total}</p></CardContent></Card>
-          <Card><CardContent className="p-3"><p className="text-[10px] text-text-secondary">{t('orders.statsSpent')}</p><p className="text-lg font-bold tabular-nums">{formatPrice(stats.totalSpent)}</p></CardContent></Card>
+          <Card><CardContent className="p-3"><p className="text-[10px] text-text-secondary">{t('orders.statsSpent')}</p><p className="text-lg font-bold tabular-nums">{stats.totalSpent}</p></CardContent></Card>
         </div>
       )}
 
@@ -129,7 +129,7 @@ export function OrdersTabPanel() {
                   </div>
                 </div>
                 <p className="text-sm text-text-secondary mt-1">
-                  {counterparty(order)} · {formatPrice(order.totalAmount)}
+                  {counterparty(order)} · {formatPrice(order.totalAmount, order.currency)}
                 </p>
                 <p className="text-xs text-text-disabled">{new Date(order.createdAt).toLocaleDateString()}</p>
               </Link>

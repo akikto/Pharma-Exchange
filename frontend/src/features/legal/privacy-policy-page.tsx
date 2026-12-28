@@ -206,8 +206,13 @@ export function PrivacyPolicyPage() {
       <Section title="7. Retention">
         <ul className="list-disc pl-6">
           <li>
-            Account data: for as long as the account is active, plus 24
-            months after deactivation, then anonymised.
+            Account data: while the account is active. When you delete your
+            account, it is erased or anonymised at once.
+          </li>
+          <li>
+            Records of completed and cancelled orders keep the trading
+            pharmacy&apos;s name and licence number, so that medicine stays
+            traceable.
           </li>
           <li>
             Order, invoice, and payment records: 5 years (statutory
@@ -250,8 +255,10 @@ export function PrivacyPolicyPage() {
         <ul className="list-disc pl-6">
           <li>
             <strong>In-app:</strong> <em>Settings → Account → Delete
-            account</em>. Requires re-authentication. Executes within 30 days
-            (retention above applies to legal records).
+            account</em>, or open{' '}
+            <Link className="underline" to="/delete-account">the deletion page</Link>.
+            You confirm with your password if your account has one. It takes
+            effect at once and cannot be undone.
           </li>
           <li>
             <strong>Email:</strong> write to{' '}
@@ -261,6 +268,14 @@ export function PrivacyPolicyPage() {
             from your registered address.
           </li>
         </ul>
+        <p>
+          We erase your name, email, phone number and sign-in; your
+          shop&apos;s address and location; your documents, photos and voice
+          messages; and your cart, watchlist, alerts and notifications. We
+          keep order and payment records (see section 7), and text messages
+          and reviews you wrote, shown as “Deleted user”. Finish, cancel or
+          refund open orders first, because goods or money are still owed.
+        </p>
       </Section>
 
       <Section title="10. Security">

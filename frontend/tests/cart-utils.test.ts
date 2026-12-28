@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cartGrandTotal, cartGroupSubtotal, cartItemLineTotal, cartItemCount } from '@/lib/cart-utils';
+import { formatCartTotal, cartGroupSubtotal, cartItemLineTotal, cartItemCount } from '@/lib/cart-utils';
 import type { CartItem } from '@/types';
 
 const mockItem = (price: number, qty: number): CartItem => ({
@@ -44,7 +44,16 @@ describe('cart-utils', () => {
       s1: [mockItem(100, 1)],
       s2: [mockItem(50, 2)],
     };
-    expect(cartGrandTotal(grouped)).toBe(200);
+    expect(formatCartTotal(grouped)).toBe('200.00');
+  });
+
+  it('never adds up amounts in different currencies', () => {
+    const inCurrency = (item: CartItem, currency: string): CartItem => ({
+      ...item,
+      listing: { ...item.listing, pharmacy: { ...item.listing.pharmacy, currency } },
+    });
+    const grouped = { s1: [inCurrency(mockItem(100, 1), 'INR')], s2: [inCurrency(mockItem(50, 2), 'BDT')] };
+    expect(formatCartTotal(grouped).replace(/\u00a0/g, ' ')).toBe('₹100.00 + BDT 100.00');
   });
 
   it('counts item quantities', () => {

@@ -1,6 +1,7 @@
 import { VerificationStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
+import { assertSameCountry } from '../../shared/middleware/pharmacy.middleware';
 import { collectCartIssues, validateCartQuantity } from './cart.validation';
 
 export class CartService {
@@ -11,7 +12,7 @@ export class CartService {
         listing: {
           include: {
             medicine: { select: { id: true, name: true, company: true, packSize: true } },
-            pharmacy: { select: { id: true, name: true, city: true, userId: true } },
+            pharmacy: { select: { id: true, name: true, city: true, userId: true, country: true, currency: true } },
           },
         },
       },
@@ -36,7 +37,7 @@ export class CartService {
       where: { id: listingId },
       include: {
         medicine: { select: { name: true } },
-        pharmacy: { select: { isActive: true, verificationStatus: true } },
+        pharmacy: { select: { isActive: true, verificationStatus: true, country: true } },
       },
     });
     if (
@@ -49,6 +50,7 @@ export class CartService {
     if (buyerPharmacy && listing.pharmacyId === buyerPharmacy.id) {
       throw AppError.badRequest('Cannot add your own listings to cart', { code: 'SELF_PURCHASE' });
     }
+    if (buyerPharmacy?.country) assertSameCountry(buyerPharmacy, listing.pharmacy, 'buyer');
 
     const issue = validateCartQuantity(listing, quantity);
     if (issue) {

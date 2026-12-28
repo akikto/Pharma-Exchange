@@ -30,7 +30,7 @@ describe('Cart API', () => {
     expect(login.status).toBe(200);
     token = login.body.accessToken;
 
-    const listings = await request(app).get('/api/v1/listings/search?limit=20');
+    const listings = await request(app).get('/api/v1/listings/search?limit=20&country=BD');
     expect(listings.status).toBe(200);
     // Prefer listings with MOQ > 1 so below-MOQ tests are deterministic
     const pick = listings.body.data.find((l: { moq: number }) => l.moq > 1)

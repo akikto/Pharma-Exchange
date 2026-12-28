@@ -76,6 +76,7 @@ export function MedicineDetailPage() {
         listingId: listing.id,
         medicineName: listing.medicine.name,
         finalPrice: Number(listing.finalPrice),
+        currency: listing.pharmacy.currency,
         moq: listing.moq,
         availableQty: listing.availableQty,
         sellerId: getListingPharmacyId(listing),
@@ -105,7 +106,7 @@ export function MedicineDetailPage() {
 
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" asChild>
-            <Link to={`/medicine/${listing.medicine.id}/compare`}>
+            <Link to={`/medicine/${listing.medicine.id}/compare${listing.pharmacy.country ? `?country=${listing.pharmacy.country}` : ''}`}>
               <GitCompare className="h-4 w-4 mr-1" />
               {t('compare.title')}
             </Link>
@@ -127,9 +128,9 @@ export function MedicineDetailPage() {
         </div>
 
         <div className="flex items-baseline gap-3">
-          <span className="text-2xl font-bold tabular-nums text-primary">{formatPrice(listing.finalPrice)}</span>
+          <span className="text-2xl font-bold tabular-nums text-primary">{formatPrice(listing.finalPrice, listing.pharmacy.currency)}</span>
           {listing.discountPercent > 0 && (
-            <span className="text-text-disabled line-through tabular-nums">{formatPrice(listing.sellingPrice)}</span>
+            <span className="text-text-disabled line-through tabular-nums">{formatPrice(listing.sellingPrice, listing.pharmacy.currency)}</span>
           )}
         </div>
 
@@ -182,6 +183,7 @@ export function MedicineDetailPage() {
         medicineId={listing.medicine.id}
         medicineName={listing.medicine.name}
         currentPrice={Number(listing.finalPrice)}
+        currency={listing.pharmacy.currency}
       />
     </div>
   );

@@ -5,6 +5,15 @@ export function isApprovedSeller(user: User | null | undefined): boolean {
   return user?.pharmacy?.verificationStatus === 'APPROVED';
 }
 
+/** An approved pharmacy cannot trade until its country is known. */
+export function needsCountry(user: User | null | undefined): boolean {
+  return isApprovedSeller(user) && !user?.pharmacy?.country;
+}
+
+export function canBuyMedicine(user: User | null | undefined): boolean {
+  return isApprovedSeller(user) && !needsCountry(user);
+}
+
 export function isAdminUser(user: User | null | undefined): boolean {
   return user?.role === 'ADMIN';
 }

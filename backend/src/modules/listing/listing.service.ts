@@ -60,7 +60,7 @@ export class ListingService {
       minPrice, maxPrice, minDiscount, maxExpiryMonths, minExpiryMonths, maxExpiryDays,
       dosageForm, minRating, verifiedOnly, minAvailableQty,
       sortBy = 'createdAt', sortOrder = 'desc',
-      latitude, longitude, radiusKm = 2,
+      latitude, longitude, radiusKm = 2, country,
     } = query;
 
     const userLat = latitude !== undefined ? Number(latitude) : undefined;
@@ -106,6 +106,7 @@ export class ListingService {
     const pharmacyWhere: Record<string, unknown> = {
       verificationStatus: VerificationStatus.APPROVED,
       isActive: true,
+      ...(country ? { country: String(country) } : {}),
       ...(city ? { city: { equals: String(city), mode: 'insensitive' } } : {}),
       ...(district ? { district: { equals: String(district), mode: 'insensitive' } } : {}),
       ...(minRating ? { rating: { gte: Number(minRating) } } : {}),
@@ -114,7 +115,7 @@ export class ListingService {
     };
 
     const where: Record<string, unknown> = {
-      ...purchasableListingWhere(now),
+      ...purchasableListingWhere({ now }),
       expiryDate: expiryFilter,
       pharmacy: pharmacyWhere,
     };
@@ -168,7 +169,7 @@ export class ListingService {
 
     const include = {
       medicine: { select: { id: true, name: true, company: true, dosageForm: true, packSize: true, category: true, composition: true, genericName: true, brandName: true, imageUrl: true, strength: true } },
-      pharmacy: { select: { id: true, name: true, city: true, district: true, rating: true, verificationStatus: true, latitude: true, longitude: true, userId: true } },
+      pharmacy: { select: { id: true, name: true, city: true, district: true, country: true, currency: true, rating: true, verificationStatus: true, latitude: true, longitude: true, userId: true } },
     };
 
     let data = await prisma.listing.findMany({
@@ -199,7 +200,7 @@ export class ListingService {
   }
 
   async compareByMedicine(query: Record<string, unknown>) {
-    const { medicineId, sortBy = 'price', latitude, longitude } = query;
+    const { medicineId, sortBy = 'price', latitude, longitude, country } = query;
     const userLat = latitude !== undefined ? Number(latitude) : undefined;
     const userLng = longitude !== undefined ? Number(longitude) : undefined;
 
@@ -215,7 +216,7 @@ export class ListingService {
       },
       pharmacy: {
         select: {
-          id: true, name: true, city: true, district: true, rating: true, ratingCount: true,
+          id: true, name: true, city: true, district: true, country: true, currency: true, rating: true, ratingCount: true,
           verificationStatus: true, logoUrl: true, userId: true, latitude: true, longitude: true,
           user: { select: { id: true, phone: true } },
         },
@@ -225,7 +226,7 @@ export class ListingService {
     let listings = await prisma.listing.findMany({
       where: {
         medicineId: String(medicineId),
-        ...purchasableListingWhere(),
+        ...purchasableListingWhere({ country: country as string | undefined }),
       },
       include,
       orderBy: { finalPrice: 'asc' },
@@ -263,14 +264,16 @@ export class ListingService {
 
     const prices = sorted.map((l) => Number(l.finalPrice));
     const sellerCount = new Set(sorted.map((l) => l.pharmacy.id)).size;
+    // Prices in different currencies have no lowest or highest; 0 means "nothing to compare".
+    const comparable = new Set(sorted.map((l) => l.pharmacy.currency)).size === 1;
 
     return {
       medicine,
       listings: sorted,
       stats: {
         sellerCount,
-        lowestPrice: Math.min(...prices),
-        highestPrice: Math.max(...prices),
+        lowestPrice: comparable ? Math.min(...prices) : 0,
+        highestPrice: comparable ? Math.max(...prices) : 0,
       },
     };
   }
@@ -286,7 +289,7 @@ export class ListingService {
         medicine: true,
         pharmacy: {
           select: {
-            id: true, name: true, city: true, district: true, rating: true, ratingCount: true,
+            id: true, name: true, city: true, district: true, country: true, currency: true, rating: true, ratingCount: true,
             verificationStatus: true, logoUrl: true, userId: true, latitude: true, longitude: true,
             user: { select: { id: true, phone: true } },
           },

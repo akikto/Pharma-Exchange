@@ -1,3 +1,4 @@
+import { formatPrice, formatTotals } from '@/lib/utils';
 import type { BuyRequest, Order } from '@/types';
 import { effectiveBuyRequestStatus } from '@/lib/buy-request-utils';
 
@@ -73,22 +74,22 @@ export interface OrderStats {
   active: number;
   delivered: number;
   cancelled: number;
-  totalSpent: number;
+  /** Formatted value of the delivered orders. */
+  totalSpent: string;
 }
 
 export function computeOrderStats(orders: Order[]): OrderStats {
+  const delivered = orders.filter((order) => order.status === 'DELIVERED');
+  const totalSpent = formatTotals(delivered.map((order) => ({ amount: order.totalAmount, currency: order.currency })));
   return orders.reduce<OrderStats>(
     (acc, order) => {
       acc.total += 1;
       if (isActiveOrder(order.status)) acc.active += 1;
-      if (order.status === 'DELIVERED') {
-        acc.delivered += 1;
-        acc.totalSpent += Number(order.totalAmount);
-      }
+      if (order.status === 'DELIVERED') acc.delivered += 1;
       if (order.status === 'CANCELLED') acc.cancelled += 1;
       return acc;
     },
-    { total: 0, active: 0, delivered: 0, cancelled: 0, totalSpent: 0 },
+    { total: 0, active: 0, delivered: 0, cancelled: 0, totalSpent },
   );
 }
 
@@ -105,9 +106,9 @@ export function buildOrderReceiptText(
     `Date: ${new Date(order.createdAt).toLocaleString()}`,
     '',
     'Items:',
-    ...order.items.map((i) => `  ${i.medicineName} × ${i.quantity} — ₹${Number(i.subtotal).toFixed(2)}`),
+    ...order.items.map((i) => `  ${i.medicineName} × ${i.quantity} — ${formatPrice(i.subtotal, order.currency)}`),
     '',
-    `Total: ₹${Number(order.totalAmount).toFixed(2)}`,
+    `Total: ${formatPrice(order.totalAmount, order.currency)}`,
   ];
   if (payments && payments.length > 0) {
     lines.push('', 'Payments:');

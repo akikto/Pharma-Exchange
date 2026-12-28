@@ -1,6 +1,5 @@
 import { randomInt } from 'crypto';
 import { z } from 'zod';
-import { env } from '../../config/env';
 
 export function paramId(value: string | string[]): string {
   return Array.isArray(value) ? value[0] : value;
@@ -40,7 +39,9 @@ export function computeFinalPrice(sellingPrice: number, discountPercent: number)
   return Math.round(sellingPrice * (1 - discountPercent / 100) * 100) / 100;
 }
 
-/** Money in the marketplace currency, for text that the server writes. */
-export function formatMoney(amount: number): string {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: env.RAZORPAY_CURRENCY }).format(amount);
+/** Money for text that the server writes; a plain number when the currency is not known. */
+export function formatMoney(amount: number, currency: string | null): string {
+  return new Intl.NumberFormat('en', currency
+    ? { style: 'currency', currency }
+    : { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
 }

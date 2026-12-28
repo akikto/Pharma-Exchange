@@ -15,7 +15,7 @@ const listingInclude = {
   },
   pharmacy: {
     select: {
-      id: true, name: true, city: true, district: true, rating: true,
+      id: true, name: true, city: true, district: true, country: true, currency: true, rating: true,
       verificationStatus: true, latitude: true, longitude: true, userId: true,
     },
   },
@@ -57,6 +57,8 @@ export class AiMatchService {
   }
 
   private async buildBuyerCandidates(userId: string): Promise<MatchCandidate[]> {
+    const viewer = await prisma.pharmacy.findUnique({ where: { userId }, select: { country: true } });
+    const country = viewer?.country ?? null;
     const pendingRequests = await prisma.buyRequest.findMany({
       where: { buyerId: userId, status: BuyRequestStatus.PENDING },
       include: {
@@ -96,12 +98,12 @@ export class AiMatchService {
     }
 
     if (medicineTargets.size === 0) {
-      return this.buildFallbackCandidates();
+      return this.buildFallbackCandidates(country);
     }
 
     const listings = await prisma.listing.findMany({
       where: {
-        ...purchasableListingWhere(),
+        ...purchasableListingWhere({ country }),
         medicineId: { in: [...medicineTargets.keys()] },
       },
       include: { medicine: { select: { id: true, name: true } }, pharmacy: { select: { name: true } } },
@@ -129,7 +131,7 @@ export class AiMatchService {
 
   private async buildSellerCandidates(userId: string): Promise<MatchCandidate[]> {
     const pharmacy = await prisma.pharmacy.findUnique({ where: { userId } });
-    if (!pharmacy) return this.buildFallbackCandidates();
+    if (!pharmacy) return this.buildFallbackCandidates(null);
 
     const inventory = await prisma.listing.findMany({
       where: { ...purchasableListingWhere(), pharmacyId: pharmacy.id },
@@ -143,6 +145,7 @@ export class AiMatchService {
       where: {
         status: BuyRequestStatus.PENDING,
         sellerId: { not: pharmacy.id },
+        ...(pharmacy.country ? { seller: { country: pharmacy.country } } : {}),
         items: { some: { listing: { medicineId: { in: medicineIds } } } },
       },
       include: {
@@ -181,13 +184,13 @@ export class AiMatchService {
       }
     }
 
-    return candidates.length ? candidates : this.buildFallbackCandidates();
+    return candidates.length ? candidates : this.buildFallbackCandidates(pharmacy.country);
   }
 
-  private async buildFallbackCandidates(): Promise<MatchCandidate[]> {
+  private async buildFallbackCandidates(country: string | null): Promise<MatchCandidate[]> {
     const listings = await prisma.listing.findMany({
       where: {
-        ...purchasableListingWhere(),
+        ...purchasableListingWhere({ country }),
         discountPercent: { gte: 10 },
       },
       include: { medicine: { select: { id: true, name: true } }, pharmacy: { select: { name: true } } },

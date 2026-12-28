@@ -14,9 +14,12 @@ export interface User {
     promotions?: boolean;
   };
   authProvider?: string;
+  hasPassword?: boolean;
   pharmacy?: {
     id: string;
     name: string;
+    country?: string | null;
+    currency?: string | null;
     verificationStatus: 'PENDING' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
     rating: number;
     _count?: { listings: number };
@@ -64,6 +67,9 @@ export interface Pharmacy {
   name: string;
   city: string;
   district?: string;
+  country?: string | null;
+  /** Listing prices of this pharmacy are in this currency. */
+  currency?: string | null;
   rating: number;
   ratingCount?: number;
   verificationStatus: string;
@@ -133,6 +139,7 @@ export interface BuyRequest {
   requestNumber: string;
   status: string;
   totalAmount: string | number;
+  currency?: string | null;
   note?: string;
   sellerNote?: string;
   createdAt: string;
@@ -150,6 +157,7 @@ export interface Order {
   paymentStatus: string;
   paymentMethod?: 'COD' | 'RAZORPAY' | null;
   totalAmount: string | number;
+  currency?: string | null;
   createdAt: string;
   items: { id: string; listingId?: string; medicineName: string; quantity: number; unitPrice: string; subtotal: string; listing?: Pick<Listing, 'estimatedDeliveryDays' | 'deliveryMode'> }[];
   seller?: Pharmacy;
@@ -189,12 +197,13 @@ export interface Notification {
 
 export interface SellerAnalytics {
   todaySales: number;
+  currency?: string | null;
   orderCount: number;
   pendingBuyRequests: number;
   activeListings: number;
   shortExpiryAlert: number;
   rating: number;
-  recentOrders: { id: string; orderNumber: string; status: string; totalAmount: string; createdAt: string }[];
+  recentOrders: { id: string; orderNumber: string; status: string; totalAmount: string; currency?: string | null; createdAt: string }[];
 }
 
 export type AppMode = 'buyer' | 'seller';

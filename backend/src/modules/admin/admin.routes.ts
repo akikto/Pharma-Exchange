@@ -9,6 +9,7 @@ import { analyticsService } from '../analytics/analytics.service';
 import { pharmacyService } from '../pharmacy/pharmacy.service';
 import { reportService } from '../report/report.service';
 import { paginationMeta, parseEnumQuery, parsePagination } from '../../shared/utils/helpers';
+import { countrySchema } from '../../shared/utils/countries';
 import prisma from '../../config/database';
 import { notificationService } from '../notification';
 import { broadcastSchema } from '../notification/notification.validation';
@@ -43,6 +44,7 @@ const pharmacyUpdateSchema = z
     city: z.string().trim().min(1).max(100).optional(),
     district: z.string().trim().min(1).max(100).optional(),
     postalCode: z.string().trim().max(20).nullable().optional(),
+    country: countrySchema.optional(),
     description: z.string().trim().max(2000).nullable().optional(),
     ownerPhone: z.string().trim().min(10).max(20).nullable().optional(),
   })

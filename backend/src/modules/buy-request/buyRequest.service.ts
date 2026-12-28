@@ -1,8 +1,8 @@
-import { BuyRequestStatus, NotificationType, Order, OrderStatus, Prisma, VerificationStatus } from '@prisma/client';
+import { BuyRequestStatus, NotificationType, Order, OrderStatus, Pharmacy, Prisma, VerificationStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
 import { generateOrderNumber, generateRequestNumber, parsePagination } from '../../shared/utils/helpers';
-import { assertCanTrade, getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
+import { assertCanTrade, assertSameCountry, getPharmacyForUser } from '../../shared/middleware/pharmacy.middleware';
 import { notificationService } from '../notification';
 import { chatSystemService } from '../chat/chatSystem.service';
 import { purchasableListingWhere } from '../listing/listing.availability';
@@ -109,6 +109,9 @@ export class BuyRequestService {
     if (buyerPharmacy.id === sellerId) {
       throw AppError.badRequest('Cannot create buy request for your own pharmacy');
     }
+    const seller = await prisma.pharmacy.findUnique({ where: { id: sellerId } });
+    if (!seller) throw AppError.notFound('Seller not found');
+    assertSameCountry(buyerPharmacy, seller, 'buyer');
 
     const listings = await prisma.listing.findMany({
       where: { id: { in: items.map((i) => i.listingId) }, pharmacyId: sellerId, ...purchasableListingWhere() },
@@ -139,7 +142,7 @@ export class BuyRequestService {
       const created = await tx.buyRequest.create({
         data: {
           requestNumber: generateRequestNumber(),
-          buyerId, sellerId, totalAmount, note,
+          buyerId, sellerId, totalAmount, currency: seller.currency, note,
           expiresAt: new Date(Date.now() + BUY_REQUEST_SELLER_RESPONSE_MS),
           items: { create: lineItems.map(({ listingId, quantity, unitPrice, subtotal }) => ({ listingId, quantity, unitPrice, subtotal })) },
         },
@@ -153,16 +156,13 @@ export class BuyRequestService {
       return created;
     });
 
-    const seller = await prisma.pharmacy.findUnique({ where: { id: sellerId } });
-    if (seller) {
-      await notificationService.create({
-        userId: seller.userId,
-        type: NotificationType.BUY_REQUEST,
-        title: 'New Buy Request',
-        body: `New buy request ${request.requestNumber}`,
-        data: { buyRequestId: request.id, role: 'seller' },
-      });
-    }
+    await notificationService.create({
+      userId: seller.userId,
+      type: NotificationType.BUY_REQUEST,
+      title: 'New Buy Request',
+      body: `New buy request ${request.requestNumber}`,
+      data: { buyRequestId: request.id, role: 'seller' },
+    });
 
     return request;
   }
@@ -205,7 +205,7 @@ export class BuyRequestService {
     }
 
     assertCanTrade(pharmacy);
-    await this.assertBuyerCanTrade(buyRequest.buyerId);
+    await this.assertBuyerCanTrade(buyRequest.buyerId, pharmacy);
 
     for (const item of buyRequest.items) {
       if (item.listing.expiryDate <= new Date()) {
@@ -246,6 +246,7 @@ export class BuyRequestService {
           buyerId: buyRequest.buyerId,
           sellerId: buyRequest.sellerId,
           totalAmount: buyRequest.totalAmount,
+          currency: buyRequest.currency ?? pharmacy.currency,
           status: OrderStatus.CONFIRMED,
           items: {
             create: buyRequest.items.map((item) => ({
@@ -272,11 +273,12 @@ export class BuyRequestService {
   }
 
   /** The buyer may have been suspended, or have sent the request before verification was required. */
-  private async assertBuyerCanTrade(buyerId: string) {
+  private async assertBuyerCanTrade(buyerId: string, seller: Pharmacy) {
     const pharmacy = await prisma.pharmacy.findUnique({ where: { userId: buyerId } });
     if (pharmacy?.verificationStatus !== VerificationStatus.APPROVED || !pharmacy.isActive) {
       throw AppError.badRequest('This buyer is not a verified pharmacy, so the request cannot be accepted');
     }
+    assertSameCountry(pharmacy, seller, 'seller');
   }
 
   async resend(buyerId: string, requestId: string) {

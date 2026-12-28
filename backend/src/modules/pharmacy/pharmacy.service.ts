@@ -1,6 +1,8 @@
-import { OrderStatus, VerificationStatus, ListingStatus } from '@prisma/client';
+import { OrderStatus, VerificationStatus, ListingStatus, Prisma } from '@prisma/client';
 import prisma from '../../config/database';
+import { env } from '../../config/env';
 import { AppError } from '../../shared/errors/AppError';
+import { currencyForCountry } from '../../shared/utils/countries';
 import { notificationService } from '../notification';
 import { storageService } from '../upload/storage.service';
 
@@ -11,12 +13,37 @@ async function withFreshDocumentUrls<T extends { fileUrl: string }>(documents: T
   })));
 }
 
+/**
+ * Saves the country with its currency. The first time, earlier records of the shop get the
+ * currency too. Moving to another currency pauses the listings, because their prices no longer fit.
+ */
+async function saveCountry(
+  tx: Prisma.TransactionClient,
+  pharmacy: { id: string; currency: string | null },
+  country: string,
+) {
+  const currency = currencyForCountry(country);
+  if (pharmacy.currency === null) {
+    const unlabelled = { sellerId: pharmacy.id, currency: null };
+    // Online payments were always charged in the currency of the payment account.
+    await tx.order.updateMany({ where: { ...unlabelled, payments: { some: {} } }, data: { currency: env.RAZORPAY_CURRENCY } });
+    await tx.order.updateMany({ where: unlabelled, data: { currency } });
+    await tx.buyRequest.updateMany({ where: unlabelled, data: { currency } });
+  } else if (pharmacy.currency !== currency) {
+    await tx.listing.updateMany({
+      where: { pharmacyId: pharmacy.id, status: ListingStatus.ACTIVE },
+      data: { status: ListingStatus.PAUSED },
+    });
+  }
+  return tx.pharmacy.update({ where: { id: pharmacy.id }, data: { country, currency } });
+}
+
 export class PharmacyService {
   /** Register a pharmacy, or correct and resubmit one that an admin rejected. */
   async register(userId: string, data: {
     name: string; licenseNumber: string; address: string;
     city: string; district: string; postalCode?: string;
-    latitude?: number; longitude?: number; description?: string;
+    latitude?: number; longitude?: number; description?: string; country: string;
   }) {
     const existing = await prisma.pharmacy.findUnique({ where: { userId } });
     if (existing && existing.verificationStatus !== VerificationStatus.REJECTED) {
@@ -27,15 +54,18 @@ export class PharmacyService {
     if (licenseTaken && licenseTaken.id !== existing?.id) throw AppError.conflict('License number already registered');
 
     if (existing) {
-      const pharmacy = await prisma.pharmacy.update({
-        where: { id: existing.id },
-        data: { ...data, verificationStatus: VerificationStatus.PENDING, rejectionReason: null },
+      const pharmacy = await prisma.$transaction(async (tx) => {
+        await saveCountry(tx, existing, data.country);
+        return tx.pharmacy.update({
+          where: { id: existing.id },
+          data: { ...data, verificationStatus: VerificationStatus.PENDING, rejectionReason: null },
+        });
       });
       return { pharmacy, created: false };
     }
 
     const pharmacy = await prisma.pharmacy.create({
-      data: { userId, ...data, verificationStatus: VerificationStatus.PENDING },
+      data: { userId, ...data, currency: currencyForCountry(data.country), verificationStatus: VerificationStatus.PENDING },
     });
     return { pharmacy, created: true };
   }
@@ -59,6 +89,14 @@ export class PharmacyService {
     return doc;
   }
 
+  /** For pharmacies registered before countries were recorded. Later changes need an admin. */
+  async setMyCountry(userId: string, country: string) {
+    const pharmacy = await prisma.pharmacy.findUnique({ where: { userId } });
+    if (!pharmacy) throw AppError.notFound('Pharmacy not found');
+    if (pharmacy.country) throw AppError.conflict('The country is already set. Contact support to change it.');
+    return prisma.$transaction((tx) => saveCountry(tx, pharmacy, country));
+  }
+
   async getMyPharmacy(userId: string) {
     const pharmacy = await prisma.pharmacy.findUnique({
       where: { userId },
@@ -69,10 +107,10 @@ export class PharmacyService {
   }
 
   async getPublicProfile(id: string) {
-    const pharmacy = await prisma.pharmacy.findUnique({
-      where: { id },
+    const pharmacy = await prisma.pharmacy.findFirst({
+      where: { id, user: { deletedAt: null } },
       select: {
-        id: true, name: true, city: true, district: true, address: true, postalCode: true,
+        id: true, name: true, country: true, currency: true, city: true, district: true, address: true, postalCode: true,
         description: true, logoUrl: true, rating: true, ratingCount: true, verificationStatus: true,
         licenseNumber: true, latitude: true, longitude: true, createdAt: true,
         user: { select: { id: true, firstName: true, lastName: true, phone: true } },
@@ -187,6 +225,7 @@ export class PharmacyService {
           name: true,
           city: true,
           district: true,
+          country: true,
           licenseNumber: true,
           verificationStatus: true,
           isActive: true,
@@ -288,12 +327,17 @@ export class PharmacyService {
       city?: string;
       district?: string;
       postalCode?: string | null;
+      country?: string;
       description?: string | null;
       ownerPhone?: string | null;
     },
   ) {
-    const pharmacy = await prisma.pharmacy.findUnique({ where: { id: pharmacyId } });
+    const pharmacy = await prisma.pharmacy.findUnique({
+      where: { id: pharmacyId },
+      include: { user: { select: { deletedAt: true } } },
+    });
     if (!pharmacy) throw AppError.notFound('Pharmacy not found');
+    if (pharmacy.user.deletedAt) throw AppError.conflict('The owner deleted this account, so it cannot be changed');
 
     const updates: Record<string, unknown> = {};
     if (typeof data.isActive === 'boolean') updates.isActive = data.isActive;
@@ -305,7 +349,7 @@ export class PharmacyService {
     if (data.postalCode !== undefined) updates.postalCode = data.postalCode;
     if (data.description !== undefined) updates.description = data.description;
 
-    if (Object.keys(updates).length === 0 && data.ownerPhone === undefined) {
+    if (Object.keys(updates).length === 0 && data.ownerPhone === undefined && data.country === undefined) {
       throw AppError.badRequest('No valid fields to update');
     }
 
@@ -328,6 +372,11 @@ export class PharmacyService {
         where: { id: pharmacy.userId },
         data: { phone },
       });
+    }
+
+    const { country } = data;
+    if (country !== undefined && country !== pharmacy.country) {
+      await prisma.$transaction((tx) => saveCountry(tx, pharmacy, country));
     }
 
     if (Object.keys(updates).length > 0) {

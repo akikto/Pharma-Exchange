@@ -89,11 +89,14 @@ export class PaymentsService {
       where: { id: orderId },
       select: {
         id: true, orderNumber: true, buyerId: true, totalAmount: true,
-        status: true, paymentStatus: true, paymentMethod: true,
+        status: true, paymentStatus: true, paymentMethod: true, currency: true,
       },
     });
     if (!order) throw AppError.notFound('Order not found');
     if (order.buyerId !== userId) throw AppError.forbidden('Only the buyer can pay for this order');
+    if (order.currency && order.currency !== env.RAZORPAY_CURRENCY) {
+      throw AppError.badRequest('Online payment is not available for this order');
+    }
     if (order.paymentMethod === OrderPaymentMethod.COD) {
       throw AppError.badRequest('This order uses cash on delivery');
     }

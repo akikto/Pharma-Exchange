@@ -8,6 +8,7 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { useSellerAnalytics, useBuyRequests } from '@/hooks/use-api';
 import { useAuthStore } from '@/stores/auth-store';
+import { SetCountryNotice } from '@/components/pharmacy/set-country-notice';
 import { formatPrice } from '@/lib/utils';
 import { useShellStore } from '@/stores/shell-store';
 import { useNavBadges } from '@/hooks/use-nav-badges';
@@ -81,9 +82,10 @@ export function SellerDashboardPage() {
       />
       <div className="p-4 space-y-6">
         <AuthStatusPill name={pharmacy.name} status="APPROVED" />
+        <SetCountryNotice />
 
         <div className="grid grid-cols-2 gap-3">
-          <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">{t('seller.sales30d')}</p><p className="text-lg font-bold tabular-nums">{formatPrice(analytics?.todaySales ?? 0)}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">{t('seller.sales30d')}</p><p className="text-lg font-bold tabular-nums">{formatPrice(analytics?.todaySales ?? 0, analytics?.currency)}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">{t('seller.pendingRequests')}</p><p className="text-lg font-bold">{analytics?.pendingBuyRequests ?? 0}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">{t('seller.activeListings')}</p><p className="text-lg font-bold">{analytics?.activeListings ?? 0}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs text-text-secondary">{t('seller.rating')}</p><p className="text-lg font-bold">⭐ {analytics?.rating?.toFixed(1) ?? '0'}</p></CardContent></Card>
@@ -108,7 +110,7 @@ export function SellerDashboardPage() {
             requests?.data.slice(0, 3).map((req) => (
               <Link key={req.id} to={`/seller/requests/${req.id}`} className="block p-3 mb-2 rounded-[var(--radius-md)] border border-border-subtle">
                 <div className="flex justify-between"><span className="font-medium text-sm">{req.requestNumber}</span><StatusChip label={req.status} variant="warning" /></div>
-                <p className="text-sm text-text-secondary mt-1">{formatPrice(req.totalAmount)} · {t('common.items', { count: req.items.length })}</p>
+                <p className="text-sm text-text-secondary mt-1">{formatPrice(req.totalAmount, req.currency)} · {t('common.items', { count: req.items.length })}</p>
               </Link>
             ))
           )}

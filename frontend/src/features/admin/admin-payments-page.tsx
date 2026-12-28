@@ -64,7 +64,7 @@ export function AdminPaymentsPage() {
                 <PaymentStatusChip status={payment.order.paymentStatus} />
               </div>
             </div>
-            <p className="text-sm tabular-nums">{formatPrice(payment.amount)} {payment.currency}</p>
+            <p className="text-sm tabular-nums">{formatPrice(payment.amount, payment.currency)}</p>
             <p className="text-xs font-mono text-text-secondary truncate">{payment.providerOrderId}</p>
             {paymentsEnabled && payment.order.paymentStatus === 'PAID' && payment.status === 'CAPTURED' && (
               <RefundPaymentButton

@@ -106,6 +106,7 @@ function OfferCardContent({
         listingId: listing.id,
         medicineName: listing.medicine.name,
         finalPrice: price,
+        currency: listing.pharmacy.currency,
         moq: listing.moq,
         availableQty: listing.availableQty,
         sellerId: getListingPharmacyId(listing),
@@ -121,7 +122,7 @@ function OfferCardContent({
     });
   };
 
-  const compareUrl = `/medicine/${listing.medicine.id}/compare`;
+  const compareUrl = `/medicine/${listing.medicine.id}/compare${listing.pharmacy.country ? `?country=${listing.pharmacy.country}` : ''}`;
   const showCompactAddToCart = showAddToCart && !showActions && variant !== 'list';
   const canAddToCart = listing.status === 'ACTIVE' && listing.availableQty >= listing.moq;
 
@@ -212,9 +213,9 @@ function OfferCardContent({
         <p className="text-xs text-text-secondary">📍 {t('home.kmAway', { km: distanceKm.toFixed(1) })}</p>
       )}
       <div className="flex items-baseline gap-2 flex-wrap">
-        <span className="text-base font-semibold tabular-nums text-primary">{formatPrice(listing.finalPrice)}</span>
+        <span className="text-base font-semibold tabular-nums text-primary">{formatPrice(listing.finalPrice, listing.pharmacy.currency)}</span>
         {hasDiscount && (
-          <span className="text-xs text-text-disabled line-through tabular-nums">{formatPrice(listing.sellingPrice)}</span>
+          <span className="text-xs text-text-disabled line-through tabular-nums">{formatPrice(listing.sellingPrice, listing.pharmacy.currency)}</span>
         )}
       </div>
       <p className="text-xs text-text-secondary">{t('listing.moq', { count: listing.moq })} · {t('listing.available', { count: listing.availableQty })}</p>
@@ -241,12 +242,12 @@ function OfferCardContent({
       <p className="text-xs text-text-secondary">{listing.medicine.packSize} · {listing.medicine.company}</p>
       <p className="text-xs text-text-secondary">⭐ {listing.pharmacy.rating} · {listing.pharmacy.name} · {listing.pharmacy.city}</p>
       <div className="flex items-baseline gap-2 flex-wrap">
-        <span className="text-base font-semibold tabular-nums text-primary">{formatPrice(listing.finalPrice)}</span>
+        <span className="text-base font-semibold tabular-nums text-primary">{formatPrice(listing.finalPrice, listing.pharmacy.currency)}</span>
         {hasDiscount && (
-          <span className="text-xs text-text-disabled line-through tabular-nums">{formatPrice(listing.sellingPrice)}</span>
+          <span className="text-xs text-text-disabled line-through tabular-nums">{formatPrice(listing.sellingPrice, listing.pharmacy.currency)}</span>
         )}
         {savings > 0 && (
-          <span className="text-[10px] text-danger font-medium">+{formatPrice(savings)} ({savingsPct}%)</span>
+          <span className="text-[10px] text-danger font-medium">+{formatPrice(savings, listing.pharmacy.currency)} ({savingsPct}%)</span>
         )}
       </div>
       <p className="text-xs text-text-secondary">{t('listing.moq', { count: listing.moq })} · {t('listing.available', { count: listing.availableQty })}</p>
@@ -326,6 +327,7 @@ function OfferCardContent({
         medicineId={listing.medicine.id}
         medicineName={listing.medicine.name}
         currentPrice={price}
+        currency={listing.pharmacy.currency}
       />
     </>
   );

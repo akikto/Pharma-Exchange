@@ -69,6 +69,9 @@ export class BulkRequestService {
 
   async create(userId: string, data: Record<string, unknown>) {
     const pharmacy = await getPharmacyForUser(userId);
+    if (!pharmacy.country) {
+      throw AppError.badRequest('Set the country of your pharmacy first', { code: 'COUNTRY_REQUIRED' });
+    }
     const medicine = await prisma.medicine.findUnique({ where: { id: data.medicineId as string } });
     if (!medicine) throw AppError.notFound('Medicine not found');
 
@@ -108,12 +111,12 @@ export class BulkRequestService {
    * Sellers who can already supply enough of the medicine hear about it instead.
    */
   private async notifyMatchingSellers(
-    requester: { id: string; name: string; city: string },
+    requester: { id: string; name: string; city: string; country: string | null; currency: string | null },
     request: BulkRequest & { medicine: { name: string } },
   ): Promise<number> {
     const listings = await prisma.listing.findMany({
       where: {
-        ...purchasableListingWhere(),
+        ...purchasableListingWhere({ country: requester.country }),
         medicineId: request.medicineId,
         pharmacyId: { not: requester.id },
         expiryDate: { gte: resolveExpiryDate(request.expiryPreset, request.customExpiryDays) },
@@ -129,7 +132,7 @@ export class BulkRequestService {
         type: NotificationType.BUY_REQUEST,
         title: 'Bulk request for a medicine you sell',
         body: `${requester.name}, ${requester.city} needs ${request.quantity} × ${request.medicine.name}`
-          + ` at about ${formatMoney(Number(request.targetPrice))} each. Call ${request.phone}.`,
+          + ` at about ${formatMoney(Number(request.targetPrice), requester.currency)} each. Call ${request.phone}.`,
         data: { bulkRequestId: request.id, medicineId: request.medicineId, role: 'seller' },
       })));
     return results.filter((result) => result.status === 'fulfilled').length;

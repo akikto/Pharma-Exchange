@@ -23,6 +23,7 @@ import {
   useUpdateListingQuantity,
 } from '@/hooks/use-api';
 import { useShellStore } from '@/stores/shell-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { formatPrice } from '@/lib/utils';
 import { inventoryExportFilename, isListingLowStock, type InventoryTab } from '@/lib/inventory-utils';
 import { downloadCsv, shareTextFile } from '@/lib/download-utils';
@@ -230,6 +231,7 @@ function InventoryRow({
 }: InventoryRowProps) {
   const { t } = useTranslation();
   const lowStock = isListingLowStock(l);
+  const currency = useAuthStore((s) => s.user?.pharmacy?.currency);
   const [price, setPrice] = useState(String(l.sellingPrice));
   const [discount, setDiscount] = useState(String(l.discountPercent));
   const [qty, setQty] = useState(String(l.availableQty));
@@ -264,7 +266,7 @@ function InventoryRow({
             {l.medicine.genericName ?? l.medicine.company} · {t('inventory.batch', { batch: l.batchNumber })}
           </p>
           <p className="text-xs text-text-secondary mt-0.5">
-            {formatPrice(l.finalPrice)} · {t('inventory.qty', { qty: l.availableQty })}
+            {formatPrice(l.finalPrice, currency)} · {t('inventory.qty', { qty: l.availableQty })}
           </p>
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             <StatusChip label={l.status} variant={statusVariant} />

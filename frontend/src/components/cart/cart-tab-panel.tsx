@@ -5,19 +5,19 @@ import { ListSkeleton } from '@/components/ui/skeleton';
 import { SellerCartGroup } from '@/components/cart/seller-cart-group';
 import { useCart, useRemoveFromCart, useStartConversation, useUpdateCartItem } from '@/hooks/use-api';
 import { apiClient } from '@/lib/api';
-import { cartGrandTotal } from '@/lib/cart-utils';
+import { formatCartTotal } from '@/lib/cart-utils';
 import {
   formatCartIssueMessage,
   findCartItemIssue,
   validateSellerCartGroup,
   type CartItemIssue,
 } from '@/lib/cart-validation';
-import { formatPrice } from '@/lib/utils';
+import { SetCountryNotice } from '@/components/pharmacy/set-country-notice';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { PurchaseVerificationNotice } from '@/components/buy-request/purchase-verification-notice';
-import { isApprovedSeller } from '@/lib/auth-utils';
+import { canBuyMedicine, isApprovedSeller } from '@/lib/auth-utils';
 import { useAuthStore } from '@/stores/auth-store';
 import type { CartItem } from '@/types';
 
@@ -30,7 +30,8 @@ export function CartTabPanel() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const canBuy = useAuthStore((s) => isApprovedSeller(s.user));
+  const verified = useAuthStore((s) => isApprovedSeller(s.user));
+  const canBuy = useAuthStore((s) => canBuyMedicine(s.user));
   const [error, setError] = useState('');
   const [sending, setSending] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -99,12 +100,13 @@ export function CartTabPanel() {
     );
   }
 
-  const grandTotal = cartGrandTotal(grouped);
+  const grandTotal = formatCartTotal(grouped);
 
   return (
     <div className="space-y-4 pb-20" data-testid="cart-panel">
       <p className="text-xs text-text-secondary">{t('cart.checkoutHint')}</p>
-      {!canBuy && <PurchaseVerificationNotice />}
+      {!verified && <PurchaseVerificationNotice />}
+      <SetCountryNotice />
       {error && <p className="text-sm text-danger text-center">{error}</p>}
       {sellerIds.map((sellerId) => (
         <SellerCartGroup
@@ -144,7 +146,7 @@ export function CartTabPanel() {
       <div className="rounded-[var(--radius-md)] border border-border-subtle bg-surface-raised p-3 flex justify-between items-center">
         <div>
           <p className="text-xs text-text-secondary">{t('cart.grandTotalLabel')}</p>
-          <p className="text-lg font-bold tabular-nums">{formatPrice(grandTotal)}</p>
+          <p className="text-lg font-bold tabular-nums">{grandTotal}</p>
         </div>
         <span className="text-xs text-text-secondary">{t('cart.sellerGroups', { count: sellerIds.length })}</span>
       </div>

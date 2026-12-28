@@ -92,9 +92,9 @@ export function TermsAndConditionsPage() {
       <Section title="7. Medicine listing rules">
         <ul className="list-disc pl-6">
           <li>
-            <strong>Cross-border trade:</strong> trade only with pharmacies in
-            your own country, unless both parties hold every import and export
-            authorisation that their countries require for the medicine.
+            <strong>Cross-border trade:</strong> you can trade only with
+            pharmacies in your own country. The Platform does not support
+            import or export.
           </li>
           <li>
             <strong>Prohibited items:</strong> narcotics, psychotropics under
@@ -132,9 +132,9 @@ export function TermsAndConditionsPage() {
             confirmed.
           </li>
           <li>
-            Prices are in the currency shown at checkout (INR by default;
-            configurable per market). Any FX conversion is at your card
-            issuer's rates.
+            Prices are in the currency of the seller's country, shown with
+            each price. Online payment is offered only where the payment
+            provider settles that currency; other orders are paid on delivery.
           </li>
           <li>
             The Platform charges the fees stated in the seller onboarding

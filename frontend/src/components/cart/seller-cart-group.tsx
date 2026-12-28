@@ -19,7 +19,7 @@ interface SellerCartGroupProps {
   onRemove: (cartItemId: string) => void;
   onChat: () => void;
   onSendBuyRequest: () => void;
-  /** False until an admin has verified the buyer's pharmacy. */
+  /** False until the buyer's pharmacy is verified and has a country. */
   canBuy: boolean;
   sending?: boolean;
   updatingId?: string | null;
@@ -42,6 +42,7 @@ export function SellerCartGroup({
   const [expanded, setExpanded] = useState(true);
   const subtotal = cartGroupSubtotal(items);
   const pharmacy = items[0]?.listing.pharmacy;
+  const currency = pharmacy?.currency;
 
   return (
     <div className="rounded-[var(--radius-md)] border border-border-subtle overflow-hidden">
@@ -86,7 +87,7 @@ export function SellerCartGroup({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium break-words">{item.listing.medicine?.name ?? '—'}</p>
                   <p className="text-xs text-text-secondary tabular-nums">
-                    {formatPrice(Number(item.listing.finalPrice))} × {item.quantity} = {formatPrice(Number(item.listing.finalPrice) * item.quantity)}
+                    {formatPrice(Number(item.listing.finalPrice), currency)} × {item.quantity} = {formatPrice(Number(item.listing.finalPrice) * item.quantity, currency)}
                   </p>
                   {itemIssues[item.id] && (
                     <p className="text-xs text-danger mt-0.5">{itemIssues[item.id]}</p>
@@ -126,7 +127,7 @@ export function SellerCartGroup({
               />
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium tabular-nums text-sm">{t('cart.subtotal', { amount: formatPrice(subtotal) })}</span>
+              <span className="font-medium tabular-nums text-sm">{t('cart.subtotal', { amount: formatPrice(subtotal, currency) })}</span>
               <Button
                 size="sm"
                 loading={sending}

@@ -685,7 +685,8 @@
     "firstName": "First name",
     "lastName": "Last name",
     "updateSuccess": "Profile updated",
-    "completeVerification": "Complete verification →"
+    "completeVerification": "Complete verification →",
+    "account": "Account"
   },
   "seller": {
     "title": "Seller",
@@ -920,7 +921,9 @@
         "UNDER_REVIEW": "Under review",
         "APPROVED": "Approved",
         "REJECTED": "Rejected"
-      }
+      },
+      "noCountry": "country not set",
+      "countryHint": "Moving to a country with another currency pauses the active listings of this pharmacy."
     },
     "payments": "Payments",
     "paymentsDesc": "Reconcile Razorpay payment attempts and refunds across orders.",
@@ -1230,5 +1233,35 @@
       "APPROVED": "Your pharmacy is verified.",
       "REJECTED": "Your registration was rejected."
     }
+  },
+  "country": {
+    "label": "Country",
+    "placeholder": "Select your country",
+    "hint": "You can only trade inside this country. Your prices use its currency.",
+    "loadError": "Could not load the countries. Try again.",
+    "noticeTitle": "Choose your country to trade",
+    "noticeBody": "Medicine can only be sold inside one country, in its currency. Buyers cannot order from you, and you cannot order, until this is set.",
+    "once": "You can set this once. Contact support if you need to change it later.",
+    "save": "Save country"
+  },
+  "deleteAccount": {
+    "title": "Delete account",
+    "back": "Back",
+    "erasedTitle": "What is deleted at once",
+    "erasedProfile": "Your name, email, phone number and sign-in, and your shop's address and location",
+    "erasedFiles": "Your verification documents, and the photos and voice messages you sent",
+    "erasedLists": "Your cart, watchlist, price alerts, notifications and bulk requests",
+    "erasedRequests": "Your listings go offline, and buy requests still waiting for an answer are cancelled",
+    "keptTitle": "What stays",
+    "keptOrders": "Records of completed and cancelled orders and payments, with your shop's name and license number, because medicine sales must stay traceable",
+    "keptMessages": "Text messages and reviews you wrote, shown as “Deleted user”",
+    "signInHint": "Sign in to delete your account. You can also open Settings in the app and choose Delete account.",
+    "signIn": "Sign in",
+    "adminHint": "Admin accounts cannot be deleted here, so that the marketplace always keeps an admin.",
+    "warning": "This cannot be undone.",
+    "password": "Your password",
+    "confirm": "Type {{word}} to confirm",
+    "submit": "Delete my account",
+    "done": "Your account was deleted"
   }
 }

@@ -37,6 +37,15 @@ const baseListing = (overrides: Partial<Listing> & { id: string; medicineId: str
 });
 
 describe('catalog-groups', () => {
+  it('keeps offers from different countries apart', () => {
+    const inCountry = (id: string, price: number, country: string, currency: string): Listing => {
+      const listing = baseListing({ id, medicineId: 'm1', medicineName: 'Napa', pharmacyId: `p${id}`, price });
+      return { ...listing, pharmacy: { ...listing.pharmacy, country, currency } };
+    };
+    const groups = groupListingsByMedicine([inCountry('1', 120, 'BD', 'BDT'), inCountry('2', 90, 'IN', 'INR')]);
+    expect(groups.map((g) => [g.country, g.currency, g.bestPrice])).toEqual([['BD', 'BDT', 120], ['IN', 'INR', 90]]);
+  });
+
   it('groups listings by medicine and picks best price', () => {
     const listings = [
       baseListing({ id: '1', medicineId: 'm1', medicineName: 'Napa', pharmacyId: 'p1', price: 120 }),

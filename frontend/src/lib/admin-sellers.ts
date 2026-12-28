@@ -5,6 +5,7 @@ export interface AdminSellerListItem {
   name: string;
   city: string;
   district: string;
+  country: string | null;
   licenseNumber: string;
   verificationStatus: PharmacyVerificationStatus;
   isActive: boolean;
@@ -49,6 +50,7 @@ export interface AdminPharmacyUpdatePayload {
   city?: string;
   district?: string;
   postalCode?: string | null;
+  country?: string;
   description?: string | null;
   ownerPhone?: string | null;
 }

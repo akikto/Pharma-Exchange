@@ -61,7 +61,7 @@ export class PriceAlertService {
         listing: {
           select: {
             id: true, finalPrice: true, availableQty: true, moq: true,
-            pharmacy: { select: { id: true, name: true } },
+            pharmacy: { select: { id: true, name: true, currency: true } },
           },
         },
       },
@@ -104,15 +104,21 @@ export class PriceAlertService {
     });
   }
 
-  async evaluateListing(listing: { id: string; medicineId: string; finalPrice: unknown; status: ListingStatus }) {
+  async evaluateListing(listing: { id: string; pharmacyId: string; medicineId: string; finalPrice: unknown; status: ListingStatus }) {
     if (listing.status !== ListingStatus.ACTIVE) return;
 
     const price = Number(listing.finalPrice);
+    const seller = await prisma.pharmacy.findUniqueOrThrow({
+      where: { id: listing.pharmacyId },
+      select: { country: true, currency: true },
+    });
     const alerts = await prisma.priceAlert.findMany({
       where: {
         medicineId: listing.medicineId,
         isEnabled: true,
         maxPrice: { gte: price },
+        // A price in another country is in another currency and cannot be ordered.
+        user: { OR: [{ pharmacy: null }, { pharmacy: { country: null } }, { pharmacy: { country: seller.country } }] },
       },
       include: { medicine: true, user: true },
     });
@@ -142,7 +148,7 @@ export class PriceAlertService {
         userId: alert.userId,
         type: NotificationType.SYSTEM,
         title: 'Price Alert',
-        body: `${alert.medicine.name} is now ${formatMoney(price)} (your max: ${formatMoney(Number(alert.maxPrice))})`,
+        body: `${alert.medicine.name} is now ${formatMoney(price, seller.currency)} (your max: ${formatMoney(Number(alert.maxPrice), seller.currency)})`,
         data: { medicineId: listing.medicineId, listingId: listing.id },
         // The user set this alert, so it is not a promotion.
         forcePush: true,

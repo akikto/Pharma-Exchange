@@ -54,7 +54,7 @@ describe('order-utils', () => {
     ]);
     expect(stats.delivered).toBe(1);
     expect(stats.active).toBe(1);
-    expect(stats.totalSpent).toBe(2000);
+    expect(stats.totalSpent).toBe('2,000.00');
   });
 
   it('filters buy requests', () => {

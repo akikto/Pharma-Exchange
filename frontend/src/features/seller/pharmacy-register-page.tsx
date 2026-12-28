@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, MapPin } from 'lucide-react';
 import { TopBar } from '@/components/layout/top-bar';
+import { CountrySelect } from '@/components/pharmacy/country-select';
 import { PharmacyDocuments } from '@/components/pharmacy/pharmacy-documents';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -125,6 +126,16 @@ function PharmacyForm({ pharmacy }: { pharmacy?: MyPharmacy }) {
     <form className="space-y-4" onSubmit={submit}>
       {field('name', { required: true, minLength: 2 })}
       {field('licenseNumber', { required: true })}
+      <div>
+        <Label htmlFor="pharmacy-country">{t('country.label')}</Label>
+        <CountrySelect
+          id="pharmacy-country"
+          value={form.country}
+          onChange={(country) => setForm((current) => ({ ...current, country }))}
+          required
+        />
+        <p className="mt-1 text-xs text-text-secondary">{t('country.hint')}</p>
+      </div>
       {field('address', { required: true, minLength: 5 })}
       <div className="grid grid-cols-2 gap-3">
         {field('city', { required: true, minLength: 2 })}

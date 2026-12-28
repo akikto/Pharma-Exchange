@@ -114,7 +114,7 @@ export function BuyRequestDetailPage() {
       <div className="p-4 space-y-4">
         <div className="flex items-center justify-between">
           <StatusChip label={displayStatus} variant={statusChipVariant} />
-          <span className="font-bold tabular-nums">{formatPrice(request.totalAmount)}</span>
+          <span className="font-bold tabular-nums">{formatPrice(request.totalAmount, request.currency)}</span>
         </div>
 
         <p className="text-sm text-text-secondary">
@@ -147,7 +147,7 @@ export function BuyRequestDetailPage() {
             <div key={item.id} className="p-3 rounded-[var(--radius-md)] border border-border-subtle">
               <p className="font-medium text-sm">{item.listing.medicine.name}</p>
               <p className="text-xs text-text-secondary">
-                {t('buyRequest.quantity')}: {item.quantity} · {formatPrice(item.subtotal)}
+                {t('buyRequest.quantity')}: {item.quantity} · {formatPrice(item.subtotal, request.currency)}
               </p>
             </div>
           ))}

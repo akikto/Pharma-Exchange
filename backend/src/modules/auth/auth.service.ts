@@ -21,8 +21,19 @@ const GENERIC_RESET_MESSAGE =
 
 /** The listing count tells the app whether to open in seller or buyer mode. */
 const ACCOUNT_PHARMACY_SELECT = {
-  id: true, name: true, verificationStatus: true, rating: true, _count: { select: { listings: true } },
+  id: true, name: true, country: true, currency: true, verificationStatus: true, rating: true, _count: { select: { listings: true } },
 } satisfies Prisma.PharmacySelect;
+
+const PROFILE_SELECT = {
+  id: true, email: true, phone: true, firstName: true, lastName: true,
+  role: true, language: true, theme: true, notificationPrefs: true, authProvider: true, passwordHash: true,
+  pharmacy: { select: ACCOUNT_PHARMACY_SELECT },
+} satisfies Prisma.UserSelect;
+
+/** The app needs to know whether to ask for a password, never the hash itself. */
+function toProfile({ passwordHash, ...user }: Prisma.UserGetPayload<{ select: typeof PROFILE_SELECT }>) {
+  return { ...user, hasPassword: passwordHash !== null };
+}
 
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Devices that can stay signed in at once; the oldest session is dropped beyond this. */
@@ -258,14 +269,10 @@ export class AuthService {
   async getProfile(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        id: true, email: true, phone: true, firstName: true, lastName: true,
-        role: true, language: true, theme: true, notificationPrefs: true, authProvider: true,
-        pharmacy: { select: ACCOUNT_PHARMACY_SELECT },
-      },
+      select: PROFILE_SELECT,
     });
     if (!user) throw AppError.notFound('User not found');
-    return user;
+    return toProfile(user);
   }
 
   async updateProfile(
@@ -312,7 +319,7 @@ export class AuthService {
       if (emailOwner) throw AppError.conflict('Email already registered');
     }
 
-    return prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: userId },
       data: {
         ...(data.firstName !== undefined && { firstName: data.firstName.trim() }),
@@ -325,12 +332,9 @@ export class AuthService {
           notificationPrefs: { ...currentPrefs, ...data.notificationPrefs },
         }),
       },
-      select: {
-        id: true, email: true, phone: true, firstName: true, lastName: true,
-        role: true, language: true, theme: true, notificationPrefs: true, authProvider: true,
-        pharmacy: { select: ACCOUNT_PHARMACY_SELECT },
-      },
+      select: PROFILE_SELECT,
     });
+    return toProfile(updated);
   }
 
   async registerFcmToken(userId: string, token: string, deviceId?: string, platform?: string) {

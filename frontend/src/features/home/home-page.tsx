@@ -256,7 +256,7 @@ export function HomePage() {
             ) : (
               <div className="space-y-3">
                 {catalogGroups.map((g) => (
-                  <CatalogGroupCard key={g.medicineId} group={g} />
+                  <CatalogGroupCard key={g.key} group={g} />
                 ))}
               </div>
             )}

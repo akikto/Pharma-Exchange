@@ -42,7 +42,9 @@ export function OrderDetailPage() {
   const { data: paymentConfig } = usePaymentConfig();
   const { data: orderPayments, isLoading: paymentsLoading } = useOrderPayments(id);
   const setPaymentMethod = useSetOrderPaymentMethod();
-  const paymentsEnabled = paymentConfig?.enabled ?? false;
+  // The payment account settles one currency; other orders are paid on delivery.
+  const paymentsEnabled = Boolean(paymentConfig?.enabled)
+    && (!order?.currency || order.currency === paymentConfig?.currency);
   const addToCart = useAddToCart();
   const startChat = useStartConversation();
   const qc = useQueryClient();
@@ -186,7 +188,7 @@ export function OrderDetailPage() {
             />
             <PaymentStatusChip status={order.paymentStatus} />
           </div>
-          <span className="font-bold tabular-nums">{formatPrice(order.totalAmount)}</span>
+          <span className="font-bold tabular-nums">{formatPrice(order.totalAmount, order.currency)}</span>
         </div>
 
         <p className="text-sm text-text-secondary">
@@ -212,7 +214,7 @@ export function OrderDetailPage() {
             <div key={item.id} className="p-3 rounded-[var(--radius-md)] border border-border-subtle">
               <p className="font-medium text-sm">{item.medicineName}</p>
               <p className="text-xs text-text-secondary">
-                {t('buyRequest.quantity')}: {item.quantity} · {formatPrice(item.subtotal)}
+                {t('buyRequest.quantity')}: {item.quantity} · {formatPrice(item.subtotal, order.currency)}
               </p>
             </div>
           ))}
@@ -286,6 +288,7 @@ export function OrderDetailPage() {
           <RefundPaymentButton
             orderId={order.id}
             orderTotal={Number(order.totalAmount)}
+            currency={order.currency}
             className="w-full"
             onSuccess={refreshOrder}
           />

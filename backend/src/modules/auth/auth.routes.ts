@@ -7,7 +7,7 @@ import {
   registerSchema, loginSchema, firebaseAuthSchema,
   forgotPasswordSchema, resetPasswordSchema,
   refreshTokenSchema, fcmTokenSchema,
-  updateProfileSchema,
+  updateProfileSchema, deleteAccountSchema,
 } from './auth.validation';
 
 const router = Router();
@@ -62,6 +62,16 @@ router.post('/refresh', authRateLimiter, validate(refreshTokenSchema), authContr
 router.post('/logout', authenticate, authController.logout.bind(authController));
 router.get('/me', authenticate, authController.getProfile.bind(authController));
 router.patch('/me', authenticate, validate(updateProfileSchema), authController.updateProfile.bind(authController));
+
+/**
+ * @openapi
+ * /api/v1/auth/me:
+ *   delete:
+ *     tags: [Auth]
+ *     summary: Delete the signed-in user's account and personal data
+ */
+router.delete('/me', authIpRateLimiter, authenticate, validate(deleteAccountSchema), authController.deleteAccount.bind(authController));
+
 router.post('/fcm-token', authenticate, validate(fcmTokenSchema), authController.registerFcmToken.bind(authController));
 router.delete('/fcm-token', authenticate, validate(fcmTokenSchema), authController.removeFcmToken.bind(authController));
 

@@ -107,7 +107,8 @@ Each permission is requested with an on-screen rationale and can be revoked in d
 
 ## 7. Retention
 
-- Account data: active + 24 months after deactivation → anonymised.
+- Account data: while the account is active. When you delete your account, it is erased or anonymised at once.
+- Records of completed and cancelled orders keep the trading pharmacy's name and licence number, so that medicine stays traceable.
 - Order / invoice / payment records: 5 years (statutory requirement).
 - Chat messages: 12 months, then cold storage.
 - Server / rate-limit logs: 30 days.
@@ -123,7 +124,10 @@ registered email/phone number. We reply within 30 days.
 
 ## 9. Account deletion
 
-- **In-app:** *Settings → Account → Delete account*. Requires re-authentication. Executes within 30 days (retention above applies to legal records).
+- **In-app:** *Settings → Account → Delete account*, or open `/delete-account` on our website. You confirm with your password if your account has one. It takes effect at once and cannot be undone.
+- **Erased:** your name, email, phone number and sign-in; your shop's address and location; your documents, photos and voice messages; your cart, watchlist, alerts and notifications.
+- **Kept:** order and payment records (see section 7), and text messages and reviews you wrote, shown as “Deleted user”.
+- **Open orders:** finish, cancel or refund them first, because goods or money are still owed.
 - **Email:** [privacy@pharma-exchange.bd](mailto:privacy@pharma-exchange.bd) from your registered address.
 
 ## 10. Security

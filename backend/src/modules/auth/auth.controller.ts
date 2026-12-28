@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../../shared/middleware/auth.middleware';
 import { authService } from './auth.service';
+import { accountDeletionService } from './accountDeletion.service';
 
 export class AuthController {
   async register(req: AuthRequest, res: Response, next: NextFunction) {
@@ -71,6 +72,12 @@ export class AuthController {
     try {
       const user = await authService.updateProfile(req.user!.userId, req.body);
       res.json(user);
+    } catch (err) { next(err); }
+  }
+
+  async deleteAccount(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      res.json(await accountDeletionService.deleteAccount(req.user!.userId, req.body.password));
     } catch (err) { next(err); }
   }
 

@@ -18,6 +18,7 @@ interface PriceTrendDialogProps {
   medicineId: string;
   medicineName: string;
   currentPrice: number;
+  currency?: string | null;
 }
 
 interface PriceHistory {
@@ -28,7 +29,7 @@ interface PriceHistory {
 /** Two days of sales are the least that can show a direction. */
 const MIN_POINTS = 2;
 
-export function PriceTrendDialog({ open, onOpenChange, medicineId, medicineName, currentPrice }: PriceTrendDialogProps) {
+export function PriceTrendDialog({ open, onOpenChange, medicineId, medicineName, currentPrice, currency }: PriceTrendDialogProps) {
   const { t } = useTranslation();
 
   return (
@@ -42,10 +43,10 @@ export function PriceTrendDialog({ open, onOpenChange, medicineId, medicineName,
           <DialogDescription>{medicineName}</DialogDescription>
         </DialogHeader>
 
-        {open && <PriceHistoryChart medicineId={medicineId} />}
+        {open && <PriceHistoryChart medicineId={medicineId} currency={currency} />}
 
         <p className="text-sm">
-          {t('offer.thisOffer')}: <span className="font-medium text-primary">{formatPrice(currentPrice)}</span>
+          {t('offer.thisOffer')}: <span className="font-medium text-primary">{formatPrice(currentPrice, currency)}</span>
         </p>
       </DialogContent>
     </Dialog>
@@ -53,11 +54,11 @@ export function PriceTrendDialog({ open, onOpenChange, medicineId, medicineName,
 }
 
 /** Mounted only while the dialog is open, so cards do not load history nobody asked for. */
-function PriceHistoryChart({ medicineId }: { medicineId: string }) {
+function PriceHistoryChart({ medicineId, currency }: { medicineId: string; currency?: string | null }) {
   const { t } = useTranslation();
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['price-history', medicineId],
-    queryFn: () => apiClient.get<PriceHistory>(`/medicines/${medicineId}/price-history`),
+    queryKey: ['price-history', medicineId, currency],
+    queryFn: () => apiClient.get<PriceHistory>(`/medicines/${medicineId}/price-history${currency ? `?currency=${currency}` : ''}`),
   });
   const points = data?.data ?? [];
 
@@ -80,13 +81,13 @@ function PriceHistoryChart({ medicineId }: { medicineId: string }) {
             key={point.date}
             className="min-h-[4px] max-w-10 flex-1 rounded-t-sm bg-primary/80"
             style={{ height: `${(point.averagePrice / highest) * 100}%` }}
-            title={`${formatDate(point.date)}: ${formatPrice(point.averagePrice)}`}
+            title={`${formatDate(point.date)}: ${formatPrice(point.averagePrice, currency)}`}
           />
         ))}
       </div>
       <div className="flex justify-between text-xs text-text-secondary">
-        <span>{formatDate(points[0]!.date)} · {formatPrice(points[0]!.averagePrice)}</span>
-        <span>{formatDate(points[points.length - 1]!.date)} · {formatPrice(points[points.length - 1]!.averagePrice)}</span>
+        <span>{formatDate(points[0]!.date)} · {formatPrice(points[0]!.averagePrice, currency)}</span>
+        <span>{formatDate(points[points.length - 1]!.date)} · {formatPrice(points[points.length - 1]!.averagePrice, currency)}</span>
       </div>
       <p className="text-xs text-text-secondary">{t('offer.priceTrendSource', { days: data?.days ?? 30 })}</p>
     </div>

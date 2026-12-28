@@ -21,6 +21,7 @@ export interface WatchlistEntry {
   bestPrice: number | null;
   sellerCount: number;
   bestListingId: string | null;
+  bestPharmacy?: { currency?: string | null } | null;
   priceTrend: PriceTrend;
   createdAt: string;
 }
@@ -46,7 +47,7 @@ export interface TriggeredAlertEntry {
     finalPrice: string | number;
     availableQty: number;
     moq: number;
-    pharmacy: { id: string; name: string };
+    pharmacy: { id: string; name: string; currency?: string | null };
   } | null;
 }
 

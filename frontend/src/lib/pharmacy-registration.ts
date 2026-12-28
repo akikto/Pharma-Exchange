@@ -12,6 +12,7 @@ export interface PharmacyFormValues {
   city: string;
   district: string;
   postalCode: string;
+  country: string;
   description: string;
 }
 
@@ -23,6 +24,7 @@ export function pharmacyToFormValues(pharmacy?: MyPharmacy | null): PharmacyForm
     city: pharmacy?.city ?? '',
     district: pharmacy?.district ?? '',
     postalCode: pharmacy?.postalCode ?? '',
+    country: pharmacy?.country ?? '',
     description: pharmacy?.description ?? '',
   };
 }

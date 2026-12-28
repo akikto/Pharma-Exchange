@@ -59,7 +59,7 @@ You agree to use the Platform only for lawful commerce and to:
 
 ## 7. Medicine listing rules
 
-- **Cross-border trade:** trade only with pharmacies in your own country, unless both parties hold every import and export authorisation that their countries require for the medicine.
+- **Cross-border trade:** you can trade only with pharmacies in your own country. The Platform does not support import or export.
 - **Prohibited items:** narcotics, psychotropics under special licence, medicines recalled by a national medicines regulator, veterinary products unless flagged, cosmetics or nutraceuticals marketed as prescription medicines.
 - **Expiry:** listings must have at least 90 days of shelf life at the time of listing unless clearly marked as “short-dated” with a mandatory discount.
 - **Photos:** genuine, unmodified photos of the actual stock. No stock imagery, no manufacturer marketing materials without permission.
@@ -69,7 +69,7 @@ You agree to use the Platform only for lawful commerce and to:
 
 - Payments are processed by **Razorpay**. By checking out you also accept Razorpay's terms.
 - Orders move to *CONFIRMED* only after Razorpay confirms capture. No physical dispatch may occur until the order is confirmed.
-- Prices are in the currency shown at checkout (INR by default; configurable per market). FX conversion is at your card issuer's rates.
+- Prices are in the currency of the seller's country, shown with each price. Online payment is offered only where the payment provider settles that currency; other orders are paid on delivery.
 - The Platform charges the fees stated in the seller onboarding agreement, deducted from settlements.
 
 ## 9. Refund policy

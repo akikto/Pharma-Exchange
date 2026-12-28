@@ -21,6 +21,7 @@ interface AuthState {
   forgotPassword: (email: string) => Promise<{ message: string }>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: (password?: string) => Promise<void>;
   fetchProfile: () => Promise<void>;
   setMode: (mode: AppMode, options?: { userSet?: boolean }) => void;
   applyPostLoginMode: () => void;
@@ -95,6 +96,13 @@ export const useAuthStore = create<AuthState>()(
         clearTokens();
         set({ user: null, isAuthenticated: false });
         await clearPersonalData();
+      },
+
+      deleteAccount: async (password) => {
+        await apiClient.delete('/auth/me', { confirm: 'DELETE', password });
+        // The server has already ended every session, so only the local sign-out is left.
+        clearTokens();
+        await get().logout();
       },
 
       fetchProfile: async () => {

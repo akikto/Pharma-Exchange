@@ -16,16 +16,16 @@ export function computePriceTrend(bestPrice: number | null, recentAverage: numbe
   return PriceTrend.STABLE;
 }
 
-async function getBestOffer(medicineId: string) {
+async function getBestOffer(medicineId: string, country: string | null) {
   const listings = await prisma.listing.findMany({
     where: {
       medicineId,
-      ...purchasableListingWhere(),
+      ...purchasableListingWhere({ country }),
     },
     orderBy: { finalPrice: 'asc' },
     take: 1,
     include: {
-      pharmacy: { select: { id: true, name: true, city: true } },
+      pharmacy: { select: { id: true, name: true, city: true, currency: true } },
     },
   });
   if (!listings.length) return null;
@@ -33,7 +33,7 @@ async function getBestOffer(medicineId: string) {
   const sellerCount = await prisma.listing.count({
     where: {
       medicineId,
-      ...purchasableListingWhere(),
+      ...purchasableListingWhere({ country }),
     },
   });
   return {
@@ -59,9 +59,10 @@ export class WatchlistService {
       },
     });
 
-    const recentAverages = await getRecentAveragePrices(items.map((item) => item.medicineId));
+    const viewer = await prisma.pharmacy.findUnique({ where: { userId }, select: { country: true, currency: true } });
+    const recentAverages = await getRecentAveragePrices(items.map((item) => item.medicineId), viewer?.currency ?? null);
     const enriched = await Promise.all(items.map(async (item) => {
-      const offer = await getBestOffer(item.medicineId);
+      const offer = await getBestOffer(item.medicineId, viewer?.country ?? null);
       const bestPrice = offer?.bestPrice ?? null;
       return {
         ...item,

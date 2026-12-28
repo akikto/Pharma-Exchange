@@ -27,7 +27,7 @@ vi.mock('@/stores/auth-store', () => ({
         pharmacy: {
           id: 'pharm-1',
           name: 'City Pharmacy',
-          verificationStatus: 'APPROVED',
+          country: 'IN', verificationStatus: 'APPROVED',
         },
       },
     };

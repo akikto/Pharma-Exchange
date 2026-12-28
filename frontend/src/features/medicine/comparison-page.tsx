@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { TopBar } from '@/components/layout/top-bar';
 import { Button } from '@/components/ui/button';
@@ -23,13 +23,14 @@ const SORT_KEYS: CompareSort[] = ['price', 'expiry', 'distance'];
 export function ComparisonPage() {
   const { t } = useTranslation();
   const { medicineId } = useParams<{ medicineId: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [sortBy, setSortBy] = useState<CompareSort>('price');
   const { coords, requestLocation } = useGeolocation();
   const openModal = useShellStore((s) => s.openModal);
   const startChat = useStartConversation();
 
-  const { data, isLoading, isError } = useListingCompare(medicineId, sortBy, coords);
+  const { data, isLoading, isError } = useListingCompare(medicineId, sortBy, coords, searchParams.get('country') ?? undefined);
 
   const handleSort = (key: CompareSort) => {
     if (key === 'distance' && !coords) requestLocation();
@@ -42,6 +43,7 @@ export function ComparisonPage() {
         listingId: listing.id,
         medicineName: listing.medicine.name,
         finalPrice: Number(listing.finalPrice),
+        currency: listing.pharmacy.currency,
         moq: listing.moq,
         availableQty: listing.availableQty,
         sellerId: getListingPharmacyId(listing),
@@ -76,6 +78,7 @@ export function ComparisonPage() {
 
   const { medicine, listings: rawListings, stats } = data;
   const listings = rawListings.filter(isRenderableListing);
+  // 0 when the offers are in different currencies, so there is no best price.
   const bestPrice = stats.lowestPrice;
 
   return (
@@ -87,7 +90,11 @@ export function ComparisonPage() {
         <p className="text-sm text-text-secondary">{medicine.packSize} · {medicine.company}</p>
         <div className="flex gap-4 text-sm">
           <span>{t('compare.sellerCount', { count: stats.sellerCount })}</span>
-          <span className="text-primary font-semibold">{t('compare.bestPrice', { price: formatPrice(bestPrice) })}</span>
+          {bestPrice > 0 && (
+            <span className="text-primary font-semibold">
+              {t('compare.bestPrice', { price: formatPrice(bestPrice, listings[0]?.pharmacy.currency) })}
+            </span>
+          )}
         </div>
       </div>
 
@@ -115,7 +122,7 @@ export function ComparisonPage() {
           {listings.map((listing, index) => {
             const price = Number(listing.finalPrice);
             const savings = calculateSavings(price, bestPrice);
-            const isBest = index === 0 && sortBy === 'price';
+            const isBest = index === 0 && sortBy === 'price' && bestPrice > 0;
 
             return (
               <div
@@ -135,10 +142,10 @@ export function ComparisonPage() {
                     )}
                   </div>
                   <div className="text-right">
-                    <p className="text-lg font-bold tabular-nums text-primary">{formatPrice(price)}</p>
+                    <p className="text-lg font-bold tabular-nums text-primary">{formatPrice(price, listing.pharmacy.currency)}</p>
                     {isBest && <span className="text-[10px] text-primary font-medium">{t('compare.lowestPrice')}</span>}
                     {savings > 0 && !isBest && (
-                      <span className="text-[10px] text-danger block">+{formatPrice(savings)}</span>
+                      <span className="text-[10px] text-danger block">+{formatPrice(savings, listing.pharmacy.currency)}</span>
                     )}
                   </div>
                 </div>

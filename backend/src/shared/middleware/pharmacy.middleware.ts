@@ -25,6 +25,22 @@ export function assertCanTrade(pharmacy: { verificationStatus: VerificationStatu
   if (!pharmacy.isActive) throw AppError.forbidden('Pharmacy account is suspended');
 }
 
+type PharmacyCountry = { country: string | null };
+
+/** Medicine must not cross a border, so an unknown country cannot trade either. */
+export function assertSameCountry(buyer: PharmacyCountry, seller: PharmacyCountry, viewer: 'buyer' | 'seller'): void {
+  const [own, other] = viewer === 'buyer' ? [buyer, seller] : [seller, buyer];
+  if (!own.country) {
+    throw AppError.badRequest('Set the country of your pharmacy first', { code: 'COUNTRY_REQUIRED' });
+  }
+  if (!other.country) {
+    throw AppError.badRequest(`The ${viewer === 'buyer' ? 'seller' : 'buyer'} has not set a country yet`, { code: 'COUNTRY_REQUIRED' });
+  }
+  if (own.country !== other.country) {
+    throw AppError.badRequest('You can only trade with pharmacies in your own country', { code: 'DIFFERENT_COUNTRY' });
+  }
+}
+
 export async function getPharmacyForUser(userId: string) {
   const pharmacy = await prisma.pharmacy.findUnique({ where: { userId } });
   if (!pharmacy) throw AppError.forbidden('Pharmacy registration required');

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DosageForm, ItemDeliveryMode, ListingStatus } from '@prisma/client';
+import { countrySchema } from '../../shared/utils/countries';
 
 const booleanQuery = z.preprocess((value) => {
   if (value === undefined || value === null || value === '') return undefined;
@@ -41,6 +42,7 @@ export const updateQuantitySchema = z.object({
 });
 
 export const marketplaceSearchSchema = z.object({
+  country: countrySchema.optional(),
   q: z.string().optional(),
   composition: z.string().optional(),
   company: z.string().optional(),
@@ -70,6 +72,7 @@ export const marketplaceSearchSchema = z.object({
 });
 
 export const compareListingsSchema = z.object({
+  country: countrySchema.optional(),
   medicineId: z.string().uuid(),
   sortBy: z.enum(['price', 'expiry', 'distance']).default('price'),
   latitude: z.coerce.number().optional(),
