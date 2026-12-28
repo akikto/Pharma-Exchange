@@ -39,6 +39,9 @@ describe('offer-utils', () => {
     expect(formatPhoneHref('+8801700000001')).toBe('tel:+8801700000001');
     expect(formatPhoneHref('+14155552671')).toBe('tel:+14155552671');
 
+    expect(formatPhoneHref('01712345678')).toBe('tel:01712345678');
+    expect(formatWhatsAppHref('01712345678')).toBeNull();
+
     expect(formatPhoneHref(null)).toBeNull();
     expect(formatPhoneHref(undefined)).toBeNull();
     expect(formatPhoneHref('')).toBeNull();

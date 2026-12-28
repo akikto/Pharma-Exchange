@@ -7,7 +7,7 @@ const options: swaggerJsdoc.Options = {
     info: {
       title: 'PharmEx API',
       version: '1.0.0',
-      description: 'B2B Pharmacy Marketplace API for Bangladesh',
+      description: 'B2B Pharmacy Marketplace API',
     },
     servers: [{ url: `http://localhost:${env.PORT}/api/v1`, description: 'Development' }],
     components: {

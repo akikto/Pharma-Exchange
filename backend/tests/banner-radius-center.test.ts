@@ -42,7 +42,7 @@ describe('banner-radius-center', () => {
       targetLongitude: 88.25,
       targetCity: 'Berhampore',
       targetState: 'West Bengal',
-      targetCountry: 'Bangladesh',
+      targetCountry: null,
     });
     expect(center.targetLatitude).toBe(24.1);
     expect(center.targetLongitude).toBe(88.25);

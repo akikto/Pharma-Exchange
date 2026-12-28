@@ -17,6 +17,9 @@ import { useToast } from '@/hooks/use-toast';
 import { apiClient } from '@/lib/api';
 import { formatPrice } from '@/lib/utils';
 import { debugListingAction, warnInvalidListing } from '@/lib/listing-debug';
+import { PurchaseVerificationNotice } from '@/components/buy-request/purchase-verification-notice';
+import { isApprovedSeller } from '@/lib/auth-utils';
+import { useAuthStore } from '@/stores/auth-store';
 import type { BuyRequestModalContext } from '@/stores/shell-store';
 
 interface BuyRequestDialogProps {
@@ -30,6 +33,7 @@ export function BuyRequestDialog({ open, onClose, context, onSuccess }: BuyReque
   const { t } = useTranslation();
   const addToCart = useAddToCart();
   const { toast } = useToast();
+  const canBuy = useAuthStore((s) => isApprovedSeller(s.user));
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
@@ -118,11 +122,12 @@ export function BuyRequestDialog({ open, onClose, context, onSuccess }: BuyReque
             <Input id="br-dialog-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('cart.notePlaceholder')} />
           </div>
         </div>
+        {!canBuy && <PurchaseVerificationNotice onNavigate={resetAndClose} />}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="secondary" onClick={handleAddToCart} loading={addToCart.isAddingToCart(context.listingId)}>
             {t('listing.addToCart')}
           </Button>
-          <Button onClick={handleSubmit} loading={loading}>
+          <Button onClick={handleSubmit} loading={loading} disabled={!canBuy}>
             {t('buyRequest.submit')}
           </Button>
         </DialogFooter>

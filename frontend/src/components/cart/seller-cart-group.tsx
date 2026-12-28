@@ -19,6 +19,8 @@ interface SellerCartGroupProps {
   onRemove: (cartItemId: string) => void;
   onChat: () => void;
   onSendBuyRequest: () => void;
+  /** False until an admin has verified the buyer's pharmacy. */
+  canBuy: boolean;
   sending?: boolean;
   updatingId?: string | null;
 }
@@ -32,6 +34,7 @@ export function SellerCartGroup({
   onRemove,
   onChat,
   onSendBuyRequest,
+  canBuy,
   sending,
   updatingId,
 }: SellerCartGroupProps) {
@@ -127,7 +130,7 @@ export function SellerCartGroup({
               <Button
                 size="sm"
                 loading={sending}
-                disabled={items.some((item) => Boolean(itemIssues[item.id]))}
+                disabled={!canBuy || items.some((item) => Boolean(itemIssues[item.id]))}
                 onClick={onSendBuyRequest}
               >
                 {t('cart.sendBuyRequest')} →

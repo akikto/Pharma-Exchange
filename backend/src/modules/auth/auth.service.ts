@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import { User } from '@prisma/client';
+import { Prisma, User } from '@prisma/client';
 import prisma from '../../config/database';
 import { env } from '../../config/env';
 import { verifyFirebaseToken } from '../../config/firebase';
@@ -13,11 +13,16 @@ import {
   isEmailConfigured,
   sendPasswordResetEmail,
 } from '../../shared/services/email.service';
-import { canonicalAccountPhone, isValidProfilePhone, normalizePhoneToE164 } from '../../shared/utils/phone';
+import { PHONE_FORMAT_MESSAGE, canonicalAccountPhone, isValidProfilePhone, normalizePhoneToE164 } from '../../shared/utils/phone';
 
 const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
 const GENERIC_RESET_MESSAGE =
   'If an account exists with this email, a password reset link has been sent.';
+
+/** The listing count tells the app whether to open in seller or buyer mode. */
+const ACCOUNT_PHARMACY_SELECT = {
+  id: true, name: true, verificationStatus: true, rating: true, _count: { select: { listings: true } },
+} satisfies Prisma.PharmacySelect;
 
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Devices that can stay signed in at once; the oldest session is dropped beyond this. */
@@ -49,6 +54,7 @@ export class AuthService {
     lastName: string;
   }) {
     const email = data.email?.trim().toLowerCase();
+    if (data.phone && !isValidProfilePhone(data.phone)) throw AppError.badRequest(PHONE_FORMAT_MESSAGE);
     const phone = data.phone ? canonicalAccountPhone(data.phone) : undefined;
     if (email) {
       const existing = await prisma.user.findUnique({ where: { email } });
@@ -255,7 +261,7 @@ export class AuthService {
       select: {
         id: true, email: true, phone: true, firstName: true, lastName: true,
         role: true, language: true, theme: true, notificationPrefs: true, authProvider: true,
-        pharmacy: { select: { id: true, name: true, verificationStatus: true, rating: true } },
+        pharmacy: { select: ACCOUNT_PHARMACY_SELECT },
       },
     });
     if (!user) throw AppError.notFound('User not found');
@@ -288,7 +294,7 @@ export class AuthService {
     let normalizedPhone: string | undefined;
     if (data.phone !== undefined) {
       if (!isValidProfilePhone(data.phone)) {
-        throw AppError.badRequest('Invalid phone number');
+        throw AppError.badRequest(PHONE_FORMAT_MESSAGE);
       }
       normalizedPhone = normalizePhoneToE164(data.phone)!;
       const phoneOwner = await prisma.user.findFirst({
@@ -322,7 +328,7 @@ export class AuthService {
       select: {
         id: true, email: true, phone: true, firstName: true, lastName: true,
         role: true, language: true, theme: true, notificationPrefs: true, authProvider: true,
-        pharmacy: { select: { id: true, name: true, verificationStatus: true, rating: true } },
+        pharmacy: { select: ACCOUNT_PHARMACY_SELECT },
       },
     });
   }

@@ -1,5 +1,6 @@
 import type { AppMode, User } from '@/types';
 
+/** A verified pharmacy can both sell and buy. */
 export function isApprovedSeller(user: User | null | undefined): boolean {
   return user?.pharmacy?.verificationStatus === 'APPROVED';
 }

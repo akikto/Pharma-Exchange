@@ -137,7 +137,7 @@
     "authModalDesc": "Please sign in to continue",
     "correctSite": "Official site: pharma-exchange-frontend.vercel.app",
     "onboardingSlide1Title": "Trade medicines with trusted pharmacies",
-    "onboardingSlide1Desc": "Connect with verified pharmacies across Bangladesh for bulk medicine trading.",
+    "onboardingSlide1Desc": "Connect with verified pharmacies for bulk medicine trading.",
     "onboardingSlide2Title": "Negotiate buy requests",
     "onboardingSlide2Desc": "Send buy requests per seller and negotiate prices directly through chat.",
     "onboardingSlide3Title": "Track orders in real-time",
@@ -213,7 +213,7 @@
     "filterBigDiscount": "50%+ Off",
     "filterOverstock": "Overstock",
     "marketplaceName": "Pharma Exchange",
-    "defaultLocation": "Bangladesh",
+    "defaultLocation": "All locations",
     "verified": "Verified",
     "madeInIndia": "Made in India",
     "resultCount": "{{count}} results",
@@ -443,7 +443,10 @@
     "quantityFor": "Quantity for {{name}}",
     "chatUnavailable": "Seller contact is not available",
     "validationError": "Fix cart issues before checkout",
-    "moqHint": "MOQ {{count}}"
+    "moqHint": "MOQ {{count}}",
+    "verificationTitle": "Verification needed to buy",
+    "verificationBody": "Only verified pharmacies can buy medicine here. You can browse and fill your cart now, then order once an admin has approved your license.",
+    "verificationAction": "Verify your pharmacy"
   },
   "hub": {
     "title": "Cart & Orders",

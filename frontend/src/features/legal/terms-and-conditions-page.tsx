@@ -5,8 +5,8 @@
 import { Link } from 'react-router-dom';
 import { LegalPage } from './legal-page';
 
-export const TERMS_EFFECTIVE_DATE = '2026-01-15';
-export const TERMS_LAST_REVIEWED = '2026-01-15';
+export const TERMS_EFFECTIVE_DATE = '2026-12-28';
+export const TERMS_LAST_REVIEWED = '2026-12-28';
 
 export function TermsAndConditionsPage() {
   return (
@@ -15,7 +15,7 @@ export function TermsAndConditionsPage() {
       title="Terms & Conditions"
       effectiveDate={TERMS_EFFECTIVE_DATE}
       lastReviewed={TERMS_LAST_REVIEWED}
-      seoDescription="The legal agreement between Pharma-Exchange and every buyer, seller, and admin who uses the Bangladesh B2B pharmacy marketplace."
+      seoDescription="The legal agreement between Pharma-Exchange and every buyer, seller, and admin who uses the B2B pharmacy marketplace."
     >
       <Section title="1. Acceptance of these terms">
         <p>
@@ -32,8 +32,8 @@ export function TermsAndConditionsPage() {
       <Section title="2. What Pharma-Exchange is">
         <p>
           Pharma-Exchange is a business-to-business medicine marketplace
-          operating in Bangladesh. We connect verified pharmacy sellers with
-          buyers (retail pharmacies, clinics, distributors). We are a
+          open to verified pharmacies in any country where this trade is
+          lawful. It connects pharmacy sellers with pharmacy buyers. We are a
           <strong> facilitator </strong>only — we do not manufacture, store,
           dispense, or physically deliver medicines. Every trade happens
           between a buyer and a seller.
@@ -48,8 +48,9 @@ export function TermsAndConditionsPage() {
             represent.
           </li>
           <li>
-            Sellers must possess valid Trade and Drug licences and must
-            complete our verification process before listing.
+            Buyers and sellers must each hold the licences their country
+            requires and must complete our verification process before
+            trading.
           </li>
         </ul>
       </Section>
@@ -60,7 +61,7 @@ export function TermsAndConditionsPage() {
           <li>Provide accurate, current, and complete information.</li>
           <li>Keep your login credentials confidential.</li>
           <li>Notify us immediately of any unauthorised use of your account.</li>
-          <li>Comply with all applicable pharmacy, tax, and export regulations.</li>
+          <li>Comply with the pharmacy, tax, import, and export laws of your country and of your trading partner's country.</li>
         </ul>
       </Section>
 
@@ -91,8 +92,14 @@ export function TermsAndConditionsPage() {
       <Section title="7. Medicine listing rules">
         <ul className="list-disc pl-6">
           <li>
+            <strong>Cross-border trade:</strong> trade only with pharmacies in
+            your own country, unless both parties hold every import and export
+            authorisation that their countries require for the medicine.
+          </li>
+          <li>
             <strong>Prohibited items:</strong> narcotics, psychotropics under
-            special licence, medicines under DGDA recall, veterinary
+            special licence, medicines recalled by a
+            national medicines regulator, veterinary
             products unless flagged as such, cosmetics or nutraceuticals
             marketed as prescription medicines.
           </li>
@@ -226,11 +233,11 @@ export function TermsAndConditionsPage() {
 
       <Section title="15. Limitation of liability">
         <p>
-          To the maximum extent permitted by Bangladeshi law,
+          To the maximum extent permitted by applicable law,
           Pharma-Exchange's aggregate liability for any claim arising out of
           or related to the Platform is limited to the greater of (a) the
           fees you paid to us in the 12 months preceding the claim or (b)
-          BDT 25 000. We are not liable for indirect, incidental,
+          the value of the order the claim relates to. We are not liable for indirect, incidental,
           consequential, or exemplary damages, or for loss of profit, data
           or goodwill.
         </p>
@@ -248,12 +255,11 @@ export function TermsAndConditionsPage() {
 
       <Section title="17. Governing law and dispute resolution">
         <p>
-          These Terms are governed by the laws of the People's Republic of
-          Bangladesh. Any dispute that cannot be resolved amicably will be
-          referred to arbitration in Dhaka in English under the Arbitration
-          Act 2001. The seat of arbitration is Dhaka; the courts of Dhaka
-          have exclusive jurisdiction over matters that cannot be
-          arbitrated.
+          These Terms are governed by the laws of the country where the
+          operator of Pharma-Exchange is established. This does not remove
+          any protection that the mandatory laws of your own country give
+          you. Please contact us first: we try to settle every dispute
+          amicably before it goes to the competent courts.
         </p>
       </Section>
 

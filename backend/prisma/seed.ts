@@ -90,6 +90,23 @@ async function main() {
     },
   });
 
+  await prisma.pharmacy.upsert({
+    where: { userId: buyer.id },
+    update: {},
+    create: {
+      userId: buyer.id,
+      name: 'Rahim Medical Hall',
+      licenseNumber: 'DGDA-DHK-2024-009',
+      address: '8 Green Road, Farmgate',
+      city: 'Dhaka',
+      district: 'Dhaka',
+      postalCode: '1215',
+      latitude: 23.7561,
+      longitude: 90.3872,
+      verificationStatus: VerificationStatus.APPROVED,
+    },
+  });
+
   const pharmacy2 = await prisma.pharmacy.upsert({
     where: { userId: seller2.id },
     update: { description: 'Green Care Pharmacy — fast delivery across Chattogram metro.' },

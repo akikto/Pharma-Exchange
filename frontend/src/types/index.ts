@@ -19,6 +19,7 @@ export interface User {
     name: string;
     verificationStatus: 'PENDING' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
     rating: number;
+    _count?: { listings: number };
   } | null;
 }
 

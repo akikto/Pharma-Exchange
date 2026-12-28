@@ -31,12 +31,16 @@ export function normalizePhoneToE164(phone: string): string | null {
 export function formatPhoneHref(phone?: string | null): string | null {
   if (!phone) return null;
   const e164 = normalizePhoneToE164(phone);
-  return e164 ? `tel:${e164}` : null;
+  if (!e164) return null;
+  // An unknown national number is dialled as saved instead of guessing a country.
+  const guessed = !phone.trim().startsWith('+') && !/^\+91[6-9]\d{9}$/.test(e164);
+  return guessed ? `tel:${phone.replace(/\D/g, '')}` : `tel:${e164}`;
 }
 
 export function formatWhatsAppHref(phone?: string | null, message?: string): string | null {
   const tel = formatPhoneHref(phone);
-  if (!tel) return null;
+  // WhatsApp needs the country code.
+  if (!tel?.startsWith('tel:+')) return null;
   const digits = tel.replace('tel:+', '');
   const text = message ? `?text=${encodeURIComponent(message)}` : '';
   return `https://wa.me/${digits}${text}`;

@@ -106,7 +106,7 @@ export function EditProfileDialog({ open, onClose }: EditProfileDialogProps) {
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
               autoComplete="tel"
-              placeholder="+919XXXXXXXXX"
+              placeholder="+91 98765 43210"
             />
           </div>
           <DialogFooter className="gap-2">

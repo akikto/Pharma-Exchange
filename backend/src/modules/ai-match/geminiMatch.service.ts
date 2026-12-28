@@ -10,7 +10,7 @@ export async function enrichMatchesWithGemini(matches: ScoredMatch[]): Promise<S
     const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY!);
     const model = genAI.getGenerativeModel({ model: env.GEMINI_MODEL });
     const prompt = [
-      'You are a B2B pharmacy marketplace assistant for Bangladesh.',
+      'You are a B2B pharmacy marketplace assistant.',
       'Return ONLY valid JSON: an array of objects with keys "listingId" and "summary".',
       'Each summary must be under 90 characters, buyer-friendly, and mention why the offer fits.',
       JSON.stringify(

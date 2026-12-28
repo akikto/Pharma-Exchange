@@ -232,7 +232,7 @@ describe('authentication', () => {
 describe('listings', () => {
   it('never exposes the seller purchase price to anyone else', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     const search = await request(app).get(`/api/v1/listings/search?pharmacyId=${seller.pharmacy.id}`);
     expect(search.body.data).toHaveLength(1);
@@ -264,7 +264,7 @@ describe('listings', () => {
 
   it('hides and refuses to sell medicine that is past its expiry date', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const expired = await makeListing(seller.pharmacy.id, { expiryDate: new Date(Date.now() - DAY) });
     const search = await request(app).get(`/api/v1/listings/search?pharmacyId=${seller.pharmacy.id}`);
     expect(search.body.data).toHaveLength(0);
@@ -291,7 +291,7 @@ describe('listings', () => {
 
   it('stops a suspended pharmacy from selling', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     const br = await request(app).post('/api/v1/buy-requests').set(bearer(buyer.token))
       .send({ sellerId: seller.pharmacy.id, listingIds: [{ listingId: listing.id, quantity: 1 }] });
@@ -308,7 +308,7 @@ describe('listings', () => {
 
   it('checks price alerts when a seller lowers a price', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     await prisma.priceAlert.create({ data: { userId: buyer.user.id, medicineId: listing.medicineId, maxPrice: 80 } });
     const res = await request(app).patch(`/api/v1/listings/${listing.id}/price`).set(bearer(seller.token)).send({ sellingPrice: 75 });
@@ -317,10 +317,47 @@ describe('listings', () => {
   });
 });
 
+describe('verified buyers only', () => {
+  it('requires an approved, active pharmacy to send a buy request', async () => {
+    const seller = await makeSeller();
+    const listing = await makeListing(seller.pharmacy.id);
+    const send = (token: string) => request(app).post('/api/v1/buy-requests').set(bearer(token))
+      .send({ sellerId: seller.pharmacy.id, listingIds: [{ listingId: listing.id, quantity: 1 }] });
+    expect((await send((await makeUser()).token)).status).toBe(403);
+    expect((await send((await makeSeller({ verificationStatus: 'UNDER_REVIEW' })).token)).status).toBe(403);
+    expect((await send((await makeSeller({ isActive: false })).token)).status).toBe(403);
+    expect((await send((await makeSeller()).token)).status).toBe(201);
+  });
+
+  it('does not let a seller accept an older request from an unverified buyer', async () => {
+    const seller = await makeSeller();
+    const buyer = await makeSeller();
+    const listing = await makeListing(seller.pharmacy.id);
+    const br = await request(app).post('/api/v1/buy-requests').set(bearer(buyer.token))
+      .send({ sellerId: seller.pharmacy.id, listingIds: [{ listingId: listing.id, quantity: 10 }] });
+    await prisma.pharmacy.update({ where: { id: buyer.pharmacy.id }, data: { verificationStatus: 'REJECTED' } });
+    const respond = (action: string) => request(app).post(`/api/v1/buy-requests/${br.body.id}/respond`)
+      .set(bearer(seller.token)).send({ action });
+    expect((await respond('accept')).status).toBe(400);
+    expect((await prisma.listing.findUnique({ where: { id: listing.id } }))?.availableQty).toBe(100);
+    expect((await respond('reject')).status).toBe(200);
+  });
+});
+
+describe('phones from any country', () => {
+  it('needs a country code when the number is not a known local format', async () => {
+    const register = (phone: string) => request(app).post('/api/v1/auth/register')
+      .send({ phone, password: 'password123', firstName: 'A', lastName: 'B' });
+    const national = `17${crypto.randomInt(10_000_000, 99_999_999)}`;
+    expect((await register(`0${national}`)).status).toBe(400);
+    expect((await register(`+880${national}`)).status).toBe(201);
+  });
+});
+
 describe('orders under concurrency', () => {
   it('accepting a request twice at once reserves stock once', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     const br = await request(app).post('/api/v1/buy-requests').set(bearer(buyer.token))
       .send({ sellerId: seller.pharmacy.id, listingIds: [{ listingId: listing.id, quantity: 10 }] });
@@ -333,7 +370,7 @@ describe('orders under concurrency', () => {
 
   it('cancelling an order twice at once restores stock once', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     const order = await makeOrder(buyer.user.id, seller.pharmacy.id, listing.id);
     const cancel = () => request(app).post(`/api/v1/orders/${order.id}/cancel`).set(bearer(buyer.token)).send({});
@@ -346,7 +383,7 @@ describe('orders under concurrency', () => {
 describe('payments', () => {
   it('does not let a buyer refund an order that was already shipped or delivered', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     for (const status of ['SHIPPED', 'DELIVERED']) {
       const order = await makeOrder(buyer.user.id, seller.pharmacy.id, listing.id, { status, paymentStatus: 'PAID', paymentMethod: 'RAZORPAY' });
@@ -361,7 +398,7 @@ describe('payments', () => {
 
   it('processes a webhook retry after the first attempt failed', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     const order = await makeOrder(buyer.user.id, seller.pharmacy.id, listing.id, { paymentMethod: 'RAZORPAY' });
     const payment = await capturedPayment(order.id, buyer.user.id, { status: 'CREATED', providerPaymentId: null });
@@ -376,7 +413,7 @@ describe('payments', () => {
 
   it('refunds money that arrives after the order was cancelled', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     const order = await makeOrder(buyer.user.id, seller.pharmacy.id, listing.id, { status: 'CANCELLED', paymentMethod: 'RAZORPAY' });
     const payment = await capturedPayment(order.id, buyer.user.id, { status: 'CANCELLED', providerPaymentId: null });
@@ -387,7 +424,7 @@ describe('payments', () => {
 
   it('a late capture event does not undo a refund', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     const order = await makeOrder(buyer.user.id, seller.pharmacy.id, listing.id, { paymentStatus: 'REFUNDED', paymentMethod: 'RAZORPAY' });
     const payment = await capturedPayment(order.id, buyer.user.id, { status: 'REFUNDED' });
@@ -399,7 +436,7 @@ describe('payments', () => {
 describe('chat privacy', () => {
   it('does not let an outsider attach someone else\'s order to a conversation', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const outsider = await makeUser();
     const listing = await makeListing(seller.pharmacy.id);
     const order = await makeOrder(buyer.user.id, seller.pharmacy.id, listing.id);
@@ -410,7 +447,7 @@ describe('chat privacy', () => {
 
   it('returns the newest messages first page and refuses forged system messages', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const conv = await request(app).post('/api/v1/chat/conversations').set(bearer(buyer.token)).send({ participantId: seller.user.id });
     await prisma.message.createMany({
       data: Array.from({ length: 60 }, (_, i) => ({
@@ -486,7 +523,7 @@ describe('robustness', () => {
 
   it('reports the price trend from real sales, not from the medicine id', async () => {
     const seller = await makeSeller();
-    const buyer = await makeUser();
+    const buyer = await makeSeller();
     const listing = await makeListing(seller.pharmacy.id);
     const watch = () => request(app).get('/api/v1/watchlist').set(bearer(buyer.token));
     await prisma.watchlistItem.create({ data: { userId: buyer.user.id, medicineId: listing.medicineId } });

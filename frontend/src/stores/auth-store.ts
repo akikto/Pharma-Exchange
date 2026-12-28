@@ -114,11 +114,10 @@ export const useAuthStore = create<AuthState>()(
           set({ mode: 'buyer' });
           return;
         }
-        if (isApprovedSeller(user) && !modeUserSet) {
-          set({ mode: 'seller' });
-        } else if (!isApprovedSeller(user) && !modeUserSet) {
-          set({ mode: 'buyer' });
-        }
+        if (modeUserSet) return;
+        // Every verified pharmacy can sell, but one that lists nothing is here to buy.
+        const sells = isApprovedSeller(user) && user?.pharmacy?._count?.listings !== 0;
+        set({ mode: sells ? 'seller' : 'buyer' });
       },
 
       setOnboardingSeen: () => set({ hasSeenOnboarding: true }),

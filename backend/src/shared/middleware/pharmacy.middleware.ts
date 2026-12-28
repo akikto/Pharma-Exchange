@@ -17,7 +17,7 @@ export async function requireVerifiedPharmacy(
   }
 }
 
-/** Only approved pharmacies that an admin has not suspended may sell. */
+/** Only approved pharmacies that an admin has not suspended may buy or sell. */
 export function assertCanTrade(pharmacy: { verificationStatus: VerificationStatus; isActive: boolean }): void {
   if (pharmacy.verificationStatus !== VerificationStatus.APPROVED) {
     throw AppError.forbidden('Pharmacy verification required');

@@ -88,8 +88,7 @@ export function LegalPage({ id, title, effectiveDate, lastReviewed, seoDescripti
           <time dateTime={lastReviewed}>{lastReviewed}</time>
         </p>
         <p className="mt-3 text-sm text-text-secondary">
-          Pharma-Exchange is operated in the People's Republic of Bangladesh. If
-          you have questions about this document, contact us at{' '}
+          If you have questions about this document, contact us at{' '}
           <a className="underline" href="mailto:legal@pharma-exchange.bd">
             legal@pharma-exchange.bd
           </a>

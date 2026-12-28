@@ -1,4 +1,4 @@
-import { BuyRequestStatus, NotificationType, Order, OrderStatus, Prisma } from '@prisma/client';
+import { BuyRequestStatus, NotificationType, Order, OrderStatus, Prisma, VerificationStatus } from '@prisma/client';
 import prisma from '../../config/database';
 import { AppError } from '../../shared/errors/AppError';
 import { generateOrderNumber, generateRequestNumber, parsePagination } from '../../shared/utils/helpers';
@@ -104,8 +104,9 @@ export class BuyRequestService {
   }
 
   async create(buyerId: string, sellerId: string, items: { listingId: string; quantity: number }[], note?: string) {
-    const buyerPharmacy = await prisma.pharmacy.findUnique({ where: { userId: buyerId } });
-    if (buyerPharmacy && buyerPharmacy.id === sellerId) {
+    const buyerPharmacy = await getPharmacyForUser(buyerId);
+    assertCanTrade(buyerPharmacy);
+    if (buyerPharmacy.id === sellerId) {
       throw AppError.badRequest('Cannot create buy request for your own pharmacy');
     }
 
@@ -204,6 +205,7 @@ export class BuyRequestService {
     }
 
     assertCanTrade(pharmacy);
+    await this.assertBuyerCanTrade(buyRequest.buyerId);
 
     for (const item of buyRequest.items) {
       if (item.listing.expiryDate <= new Date()) {
@@ -267,6 +269,14 @@ export class BuyRequestService {
     await this.runAcceptSideEffects(buyRequest, requestId, sellerUserId, order);
 
     return { buyRequest: request, order };
+  }
+
+  /** The buyer may have been suspended, or have sent the request before verification was required. */
+  private async assertBuyerCanTrade(buyerId: string) {
+    const pharmacy = await prisma.pharmacy.findUnique({ where: { userId: buyerId } });
+    if (pharmacy?.verificationStatus !== VerificationStatus.APPROVED || !pharmacy.isActive) {
+      throw AppError.badRequest('This buyer is not a verified pharmacy, so the request cannot be accepted');
+    }
   }
 
   async resend(buyerId: string, requestId: string) {
